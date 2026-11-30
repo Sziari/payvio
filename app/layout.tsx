@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
@@ -21,7 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     "--brand-accent": brand.colors.accent,
     "--brand-success": brand.colors.success,
     "--brand-danger": brand.colors.danger,
-    "--brand-font": brand.font,
+    "--brand-font": `"${brand.font}"`,
   } as React.CSSProperties;
 
   return (

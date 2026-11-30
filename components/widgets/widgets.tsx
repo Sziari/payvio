@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CalendarClock, HandCoins, ReceiptText, Wallet, type LucideIcon } from "lucide-react";
 import { formatDate, formatShortDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { Badge, EmptyState } from "@/components/ui";
@@ -11,7 +12,6 @@ import { cn } from "@/lib/utils";
 import type { WidgetProps } from "./types";
 
 // Each widget is self-contained: it gets the dashboard data and its own props from the layout.
-// Visual design is intentionally plain so it can be restyled later.
 
 const METRICS = {
   cashOnHand: {
@@ -45,14 +45,32 @@ export const METRIC_LABELS: Record<MetricKey, string> = {
   arOverdue: "Overdue from customers",
 };
 
+const METRIC_ICONS: Record<MetricKey, { icon: LucideIcon; tone: string }> = {
+  cashOnHand: { icon: Wallet, tone: "bg-success/10 text-success" },
+  weeksOfPayroll: { icon: CalendarClock, tone: "bg-primary/10 text-primary dark:text-white" },
+  apDue14: { icon: ReceiptText, tone: "bg-accent/15 text-amber-700 dark:text-accent" },
+  arOverdue: { icon: HandCoins, tone: "bg-danger/10 text-danger" },
+};
+
 export function KpiCard({ data, title, props }: WidgetProps) {
-  const m = METRICS[(props?.metric as MetricKey) ?? "cashOnHand"] ?? METRICS.cashOnHand;
+  const key = ((props?.metric as MetricKey) in METRICS ? props?.metric : "cashOnHand") as MetricKey;
+  const m = METRICS[key];
   const danger = "danger" in m && m.danger(data);
+  const { icon: Icon, tone } = METRIC_ICONS[key];
   return (
-    <Link href={m.href} className="flex h-full flex-col justify-center p-4 hover:bg-surface-2">
-      <p className="text-xs font-medium text-muted">{title}</p>
-      <p className={cn("tabular mt-1 text-2xl font-semibold", danger && "text-danger")}>{m.value(data)}</p>
-      <p className="mt-0.5 text-xs text-muted">{m.sub(data)}</p>
+    <Link href={m.href} className="flex h-full flex-col justify-between p-5 transition-colors hover:bg-surface-2/50">
+      <div className="flex items-center gap-2.5">
+        <span className={cn("grid size-8 place-items-center rounded-lg", tone)}>
+          <Icon className="size-4" />
+        </span>
+        <p className="text-sm font-medium text-muted">{title}</p>
+      </div>
+      <div>
+        <p className={cn("tabular text-[1.75rem] font-bold leading-none tracking-tight", danger && "text-danger")}>
+          {m.value(data)}
+        </p>
+        <p className="mt-1.5 text-xs text-muted">{m.sub(data)}</p>
+      </div>
     </Link>
   );
 }

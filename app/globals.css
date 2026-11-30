@@ -4,23 +4,25 @@
 
 /* Neutral tokens. Brand colors (--brand-*) are set from config/brand.ts in app/layout.tsx. */
 :root {
-  --bg: #f6f7f9;
+  --bg: #f7f7f5;
   --surface: #ffffff;
-  --surface-2: #f1f3f6;
-  --border: #e3e6eb;
-  --text: #111827;
-  --muted: #5b6472;
-  --ring: #93a4bd;
+  --surface-2: #f3f2ef;
+  --border: #e8e6e1;
+  --text: #18202f;
+  --muted: #6b7280;
+  --ring: #a5b4cb;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.04);
 }
 
 .dark {
-  --bg: #0e1116;
-  --surface: #161a21;
-  --surface-2: #1d222b;
-  --border: #2a303b;
-  --text: #e9ecf1;
-  --muted: #9aa3b2;
+  --bg: #0f1115;
+  --surface: #171a20;
+  --surface-2: #1e222a;
+  --border: #2a2f39;
+  --text: #eceef2;
+  --muted: #9aa1ad;
   --ring: #4b5a72;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
 }
 
 @theme inline {
@@ -31,6 +33,7 @@
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-ring: var(--ring);
+  --shadow-card: var(--shadow);
   --color-primary: var(--brand-primary);
   --color-accent: var(--brand-accent);
   --color-success: var(--brand-success);
@@ -44,9 +47,21 @@ body {
   color: var(--text);
 }
 
+/* Slightly larger base size (17px) so every screen is easy to read */
+html {
+  font-size: 106.25%;
+}
+
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.015em;
 }
 
 .tabular {
@@ -61,4 +76,9 @@ body {
 }
 .react-grid-item > .react-resizable-handle::after {
   border-color: var(--muted);
+}
+
+/* Widgets only animate while you're rearranging them, never on page load */
+.react-grid-layout:not(.is-editing) .react-grid-item {
+  transition: none !important;
 }

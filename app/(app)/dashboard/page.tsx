@@ -8,7 +8,8 @@ import { cashOnHandCents, computeKpis, costByMonth, jobCostSummary, vendorBalanc
 import { todayISO } from "@/lib/dates";
 import { findDuplicate } from "@/lib/duplicates";
 import { buildForecast } from "@/lib/forecast";
-import { Notice, PageHeader } from "@/components/ui";
+import { Notice } from "@/components/ui";
+import { TodaySummary } from "@/components/dashboard/today-summary";
 import { DashboardGrid } from "@/components/widgets/dashboard-grid";
 import { GetStartedChecklist, type ChecklistItem } from "@/components/onboarding/checklist";
 import { features } from "@/config/features";
@@ -35,9 +36,17 @@ async function saveLayout(layout: WidgetPlacement[] | null) {
   revalidatePath("/dashboard");
 }
 
+/** "shawyan@advanceconcreteca.com" -> "Shawyan"; null for shared mailboxes like ap@ or info@ */
+function firstNameFromEmail(email: string | null): string | null {
+  const local = email?.split("@")[0]?.split(/[._+-]/)[0] ?? "";
+  if (!/^[a-z]{2,20}$/i.test(local)) return null;
+  if (["ap", "ar", "info", "admin", "office", "accounting", "billing", "demo", "contact", "hello", "team"].includes(local.toLowerCase())) return null;
+  return local[0].toUpperCase() + local.slice(1).toLowerCase();
+}
+
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
-  const { repo } = await requireContext();
+  const { repo, user } = await requireContext();
   const [company, invoices, jobs, payments, recurring, accounts, saved, connections, emails] = await Promise.all([
     repo.getCompany(),
     repo.listInvoices(),
@@ -136,7 +145,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Dashboard" description={`${company.name} · ${brand.tagline}`} />
+      <TodaySummary
+        greetingName={firstNameFromEmail(user.email) ?? company.name}
+        cashCents={data.kpis.cashOnHand}
+        weeksOfPayroll={data.kpis.weeksOfPayroll}
+        inboxCount={data.inboxCount}
+        lowWeek={data.forecast.find((w) => w.belowMin) ?? null}
+        overBudgetJobs={data.jobCosts.filter((j) => j.budgetCents > 0 && j.totalCents > j.budgetCents)}
+        arOverdueCents={data.kpis.arOverdue}
+      />
       {welcome && (
         <Notice tone="success" className="mb-4" title={`Welcome to ${brand.name}!`}>
           Follow the steps below to get set up. Most companies finish in under an hour.

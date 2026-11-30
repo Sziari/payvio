@@ -5,18 +5,18 @@ import { cn } from "@/lib/utils";
 // Small shadcn-style building blocks. Colors come from CSS tokens set by config/brand.ts.
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-white hover:opacity-90",
+        primary: "bg-primary text-white shadow-sm hover:opacity-90",
         accent: "bg-accent text-black hover:opacity-90",
-        outline: "border border-border bg-surface hover:bg-surface-2",
+        outline: "border border-border bg-surface shadow-sm hover:bg-surface-2",
         ghost: "hover:bg-surface-2",
         danger: "bg-danger text-white hover:opacity-90",
         success: "bg-success text-white hover:opacity-90",
       },
-      size: { sm: "h-8 px-3", md: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "size-9" },
+      size: { sm: "h-9 px-3.5", md: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "size-9" },
     },
     defaultVariants: { variant: "primary", size: "md" },
   },
@@ -32,10 +32,10 @@ export function Button({
 }
 
 const field =
-  "w-full rounded-lg border border-border bg-surface px-3 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
+  "w-full rounded-xl border border-border bg-surface px-3.5 text-sm shadow-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(field, "h-10", className)} {...props} />;
+  return <input className={cn(field, "h-11", className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
@@ -43,11 +43,11 @@ export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<H
 }
 
 export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(field, "h-10", className)} {...props} />;
+  return <select className={cn(field, "h-11", className)} {...props} />;
 }
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("mb-1 block text-sm font-medium text-text", className)} {...props} />;
+  return <label className={cn("mb-1.5 block text-sm font-medium text-text", className)} {...props} />;
 }
 
 export function Field({
@@ -71,7 +71,7 @@ export function Field({
 }
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-xl border border-border bg-surface", className)} {...props} />;
+  return <div className={cn("rounded-2xl border border-border/80 bg-surface shadow-card", className)} {...props} />;
 }
 
 export function CardHeader({
@@ -86,10 +86,10 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start justify-between gap-3 border-b border-border px-4 py-3", className)}>
+    <div className={cn("flex items-start justify-between gap-3 border-b border-border/70 px-5 py-4", className)}>
       <div className="min-w-0">
-        <h2 className="truncate text-sm font-semibold">{title}</h2>
-        {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
+        <h2 className="truncate text-[15px] font-semibold">{title}</h2>
+        {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
       </div>
       {action}
     </div>
@@ -127,10 +127,10 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight">{title}</h1>
+        {description && <p className="mt-1.5 text-[15px] text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -155,7 +155,7 @@ export function Notice({
     neutral: "border-border bg-surface-2",
   };
   return (
-    <div className={cn("rounded-lg border px-4 py-3 text-sm", tones[tone], className)}>
+    <div className={cn("rounded-xl border px-4 py-3 text-sm", tones[tone], className)}>
       {title && <p className="font-semibold">{title}</p>}
       {children && <div className={cn(title && "mt-1", "text-text/90")}>{children}</div>}
     </div>
@@ -181,11 +181,11 @@ export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTab
 export function Th({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
-      className={cn("whitespace-nowrap border-b border-border px-3 py-2 text-left text-xs font-medium text-muted", className)}
+      className={cn("whitespace-nowrap border-b border-border bg-surface-2/60 px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted", className)}
       {...props}
     />
   );
 }
 export function Td({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("border-b border-border px-3 py-2 align-middle", className)} {...props} />;
+  return <td className={cn("border-b border-border/70 px-4 py-3 align-middle", className)} {...props} />;
 }

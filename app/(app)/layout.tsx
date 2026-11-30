@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         darkModeEnabled={features.darkMode}
         signOut={repo.mode === "live" ? signOut : undefined}
       />
-      <div className="lg:pl-60">
+      <div className="lg:pl-64">
         {repo.mode === "demo" && (
           <div className="border-b border-accent/40 bg-accent/15 px-4 py-2 text-center text-xs sm:text-sm">
             Demo mode: you are looking at sample data, and changes reset when the app restarts.{" "}
@@ -39,7 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </Link>
           </div>
         )}
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">{children}</main>
       </div>
     </div>
   );

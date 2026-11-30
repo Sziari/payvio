@@ -10,7 +10,7 @@ import { widgetRegistry } from "./registry";
 import type { DashboardData } from "./types";
 
 const Grid = WidthProvider(Responsive);
-const ROW_HEIGHT = 64;
+const ROW_HEIGHT = 68;
 
 export function DashboardGrid({
   data,
@@ -67,8 +67,8 @@ export function DashboardGrid({
       <Card className={cn("flex h-full flex-col overflow-hidden", editing && "ring-2 ring-accent/40")}>
         {/* Number cards show their own title, so they only get a header bar while editing */}
         {(editing || p.widget !== "KpiCard") && (
-        <div className={cn("flex items-center justify-between gap-2 border-b border-border px-4 py-2", editing && "drag-handle cursor-move bg-surface-2")}>
-          <h2 className="truncate text-sm font-semibold">{p.title}</h2>
+        <div className={cn("flex items-center justify-between gap-2 px-5 pb-1 pt-4", editing && "drag-handle cursor-move border-b border-border bg-surface-2 pb-3")}>
+          <h2 className="truncate text-[15px] font-semibold">{p.title}</h2>
           {editing && (
             <button
               onMouseDown={(e) => e.stopPropagation()}
@@ -189,7 +189,7 @@ export function DashboardGrid({
         </Card>
       )}
       <Grid
-        className="-mx-2.5"
+        className={cn("-mx-2.5", editing && "is-editing")}
         layouts={{
           lg: known.map((p) => {
             const s = widgetRegistry[p.widget].size;
@@ -199,7 +199,7 @@ export function DashboardGrid({
         breakpoints={{ lg: 768 }}
         cols={{ lg: 12 }}
         rowHeight={ROW_HEIGHT}
-        margin={[16, 16]}
+        margin={[20, 20]}
         isDraggable={editing}
         isResizable={editing}
         draggableHandle=".drag-handle"

@@ -49,8 +49,8 @@ export async function POST(request: NextRequest) {
     if (!isSupportedType(a.ContentType)) continue; // skips logos in signatures, .docx, etc.
     const bytes = new Uint8Array(Buffer.from(a.Content, "base64"));
     if (bytes.byteLength > MAX_FILE_BYTES || bytes.byteLength < 2_000) continue; // tiny images are usually logos
-    const inv = await receiveInvoiceFile(repo, { name: a.Name || "invoice", type: a.ContentType, bytes }, "email");
-    created.push(inv.id);
+    const { invoice, count } = await receiveInvoiceFile(repo, { name: a.Name || "invoice", type: a.ContentType, bytes }, "email");
+    created.push(...Array(count).fill(invoice.id));
   }
   return NextResponse.json({ ok: true, invoices: created.length });
 }

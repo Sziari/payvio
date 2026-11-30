@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   if (files.length === 0) return NextResponse.json({ error: "No files received." }, { status: 400 });
   if (files.length > 20) return NextResponse.json({ error: "Upload up to 20 files at a time." }, { status: 400 });
 
-  const results: { name: string; id?: string; error?: string }[] = [];
+  const results: { name: string; id?: string; count?: number; error?: string }[] = [];
   for (const f of files) {
     if (f.size > MAX_FILE_BYTES) {
       results.push({ name: f.name, error: "File is larger than 20 MB." });
@@ -25,12 +25,12 @@ export async function POST(request: Request) {
       results.push({ name: f.name, error: "Only PDF, JPG, PNG, WEBP or GIF files can be read." });
       continue;
     }
-    const inv = await receiveInvoiceFile(
+    const { invoice, count } = await receiveInvoiceFile(
       ctx.repo,
       { name: f.name, type: f.type, bytes: new Uint8Array(await f.arrayBuffer()) },
       "upload",
     );
-    results.push({ name: f.name, id: inv.id });
+    results.push({ name: f.name, id: invoice.id, count });
   }
   return NextResponse.json({ results });
 }

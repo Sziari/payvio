@@ -180,10 +180,14 @@ export async function setInvoiceStatus(
 export async function retryExtraction(id: string): Promise<ActionResult> {
   const { repo, inv } = await loadInvoice(id);
   if (inv.confirmedAt) return { ok: false, error: "This invoice is already confirmed." };
-  await runExtraction(repo, inv);
+  const count = await runExtraction(repo, inv);
   refresh(id);
   const after = await repo.getInvoice(id);
-  return after?.extractionError ? { ok: false, error: after.extractionError } : { ok: true, message: "Read again." };
+  if (after?.extractionError && count === 1) return { ok: false, error: after.extractionError };
+  return {
+    ok: true,
+    message: count > 1 ? `This file had ${count} invoices. Each one is now its own invoice in the AP Inbox.` : "Read again.",
+  };
 }
 
 export async function deleteInvoice(id: string) {

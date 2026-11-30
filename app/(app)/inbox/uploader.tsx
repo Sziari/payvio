@@ -6,7 +6,7 @@ import { Loader2, Upload } from "lucide-react";
 import { Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
-type Result = { name: string; id?: string; error?: string };
+type Result = { name: string; id?: string; count?: number; error?: string };
 
 export function Uploader() {
   const router = useRouter();
@@ -80,7 +80,18 @@ export function Uploader() {
       </div>
       {done.length > 0 && !busy && (
         <Notice tone="success" className="mt-3">
-          {done.length} invoice{done.length > 1 ? "s" : ""} added. Check each one below and press Confirm.
+          {(() => {
+            const total = done.reduce((s, r) => s + (r.count ?? 1), 0);
+            const splitFiles = done.filter((r) => (r.count ?? 1) > 1);
+            return (
+              <>
+                {total} invoice{total > 1 ? "s" : ""} added
+                {splitFiles.length > 0 &&
+                  ` (${splitFiles.map((r) => `${r.name} had ${r.count}`).join("; ")}, so each became its own invoice)`}
+                . Check each one below and press Confirm.
+              </>
+            );
+          })()}
         </Notice>
       )}
       {failed.length > 0 && (

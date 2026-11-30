@@ -4,7 +4,9 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { costTypes } from "@/config/workflows";
 
-// Reads a supplier invoice (PDF or photo) with Claude and returns structured fields.
+// Reads a supplier document (PDF or photo) with Claude and returns structured fields.
+// One file can hold several invoices (often with a statement page in front);
+// each invoice comes back separately with the pages it is on.
 // Runs only on the server. Every value is shown to a person to confirm before it counts.
 
 export const MODEL = "claude-opus-5-5";
@@ -17,7 +19,6 @@ const LineItem = z.object({
 });
 
 export const ExtractedInvoice = z.object({
-  is_invoice: z.boolean().describe("False if this document is not a supplier invoice, credit memo or statement of charges"),
   vendor_name: z.string().nullable().describe("The supplier who issued the invoice, not the customer"),
   invoice_number: z.string().nullable(),
   invoice_date: z.string().nullable().describe("YYYY-MM-DD"),
@@ -37,7 +38,34 @@ export const ExtractedInvoice = z.object({
 });
 export type ExtractedInvoice = z.infer<typeof ExtractedInvoice>;
 
+export const ExtractedPagedInvoice = ExtractedInvoice.extend({
+  first_page: z.number().int().describe("1-based page number where this invoice starts"),
+  last_page: z.number().int().describe("1-based page number where this invoice ends"),
+});
+export type ExtractedPagedInvoice = z.infer<typeof ExtractedPagedInvoice>;
+
+export const ExtractedDocument = z.object({
+  document_kind: z
+    .enum(["invoices", "statement_only", "not_an_invoice"])
+    .describe(
+      "invoices: the file has one or more actual invoices or credit memos (a statement page may also be present). " +
+        "statement_only: only a statement/summary of account, no actual invoice pages. not_an_invoice: anything else.",
+    ),
+  invoices: z
+    .array(ExtractedPagedInvoice)
+    .describe("Every separate invoice or credit memo in the file, in page order. Never include a statement summary page."),
+  statement_invoice_numbers: z
+    .array(z.string())
+    .describe("Invoice numbers listed on a statement/summary page, if the file has one; otherwise empty"),
+  statement_total: z.number().nullable().describe("Balance or total shown on a statement page, in dollars"),
+});
+export type ExtractedDocument = z.infer<typeof ExtractedDocument>;
+
 const SYSTEM = `You read construction supplier invoices for a trade subcontractor's accounts payable team.
+A file may contain ONE invoice, or SEVERAL separate invoices (often for different jobs), sometimes with a
+statement or summary-of-account page listing them. Return each actual invoice or credit memo separately, with
+the pages it is on. A statement page is not an invoice: never return it as one, and never merge invoices.
+Each invoice has its own invoice number, ship-to/job, line items and total; a multi-page invoice is one invoice.
 Extract the fields exactly as printed. Use null when a value is not on the document; never guess numbers.
 Dollar amounts are plain numbers (1234.56). Dates are YYYY-MM-DD.
 Cost types: Material (concrete, rebar, lumber, supplies), Trucking (hauling, delivery-only charges),
@@ -50,7 +78,7 @@ export const isSupportedType = (t: string): t is SupportedType => (SUPPORTED_TYP
 
 export class ExtractionError extends Error {}
 
-export async function extractInvoice(bytes: Uint8Array, mime: SupportedType, today: string): Promise<ExtractedInvoice> {
+export async function extractDocument(bytes: Uint8Array, mime: SupportedType, today: string): Promise<ExtractedDocument> {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new ExtractionError("AI reading is off because ANTHROPIC_API_KEY is not set. Fill in the fields by hand.");
   }
@@ -63,21 +91,24 @@ export async function extractInvoice(bytes: Uint8Array, mime: SupportedType, tod
 
   let response;
   try {
-    response = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 16000,
-      // If a safety check declines the request, the API retries on a fallback model automatically.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "medium", format: zodOutputFormat(ExtractedInvoice) },
-      system: SYSTEM,
-      messages: [
-        {
-          role: "user",
-          content: [fileBlock, { type: "text", text: `Today is ${today}. Extract this invoice.` }],
-        },
-      ],
-    });
+    // Streaming, because a file with many invoices can produce a long answer.
+    response = await client.beta.messages
+      .stream({
+        model: MODEL,
+        max_tokens: 64000,
+        // If a safety check declines the request, the API retries on a fallback model automatically.
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "medium", format: zodOutputFormat(ExtractedDocument) },
+        system: SYSTEM,
+        messages: [
+          {
+            role: "user",
+            content: [fileBlock, { type: "text", text: `Today is ${today}. Extract every invoice in this file.` }],
+          },
+        ],
+      })
+      .finalMessage();
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) throw new ExtractionError("The AI is busy right now. Try again in a minute.");
     if (err instanceof Anthropic.BadRequestError) throw new ExtractionError("The AI couldn't open this file. Is it a readable PDF or photo?");
@@ -87,7 +118,9 @@ export async function extractInvoice(bytes: Uint8Array, mime: SupportedType, tod
   }
 
   if (response.stop_reason === "refusal") throw new ExtractionError("The AI declined to read this document. Fill in the fields by hand.");
-  if (response.stop_reason === "max_tokens") throw new ExtractionError("This invoice is too long for the AI to finish. Fill in the remaining fields by hand.");
+  if (response.stop_reason === "max_tokens") {
+    throw new ExtractionError("This file is too long for the AI to finish. Split it into smaller files and upload them again.");
+  }
 
   const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
   let parsed: unknown;
@@ -96,7 +129,7 @@ export async function extractInvoice(bytes: Uint8Array, mime: SupportedType, tod
   } catch {
     throw new ExtractionError("The AI's answer couldn't be read. Try again.");
   }
-  const result = ExtractedInvoice.safeParse(parsed);
+  const result = ExtractedDocument.safeParse(parsed);
   if (!result.success) throw new ExtractionError("The AI's answer was incomplete. Try again.");
   return result.data;
 }

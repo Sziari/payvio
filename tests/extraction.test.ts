@@ -6,7 +6,6 @@ import { buildSampleData } from "@/lib/data/sample";
 const jobs = buildSampleData("2026-11-25").jobs;
 
 const base: ExtractedInvoice = {
-  is_invoice: true,
   vendor_name: "  CalPortland ",
   invoice_number: "88123",
   invoice_date: "2026-04-06",

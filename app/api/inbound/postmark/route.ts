@@ -6,21 +6,15 @@ import { isSupportedType } from "@/lib/ai/extract-invoice";
 import { MAX_FILE_BYTES, receiveInvoiceFile } from "@/lib/invoices/process";
 import { SupabaseRepo } from "@/lib/data/supabase";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { companySlugFromEmail, emailSnippet, type PostmarkInbound } from "@/lib/inbound";
 
 export const maxDuration = 300;
 
 // Email-in invoices via Postmark inbound.
-// Suppliers send to ap+<company-slug>@INBOUND_EMAIL_DOMAIN. Postmark posts the email here as JSON.
+// Each company has an address like abc123+advance-concrete-k7q2x9@inbound.postmarkapp.com
+// (or ap+<code>@INBOUND_EMAIL_DOMAIN once Payvio has its own domain). Customers can have suppliers
+// send there directly, or auto-forward from their own AP mailbox. Postmark posts each email here as JSON.
 // Webhook URL to give Postmark: https://<your-app>/api/inbound/postmark?token=<INBOUND_EMAIL_SECRET>
-
-type PostmarkAttachment = { Name: string; Content: string; ContentType: string; ContentLength: number };
-type PostmarkInbound = {
-  From?: string;
-  Subject?: string;
-  MailboxHash?: string; // the part after "+" in ap+slug@...
-  ToFull?: { Email: string; MailboxHash?: string }[];
-  Attachments?: PostmarkAttachment[];
-};
 
 function tokenOk(given: string | null) {
   const expected = process.env.INBOUND_EMAIL_SECRET ?? "";
@@ -34,9 +28,9 @@ export async function POST(request: NextRequest) {
   if (!tokenOk(request.nextUrl.searchParams.get("token"))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const email = (await request.json()) as PostmarkInbound;
-  const slug = (email.MailboxHash || email.ToFull?.find((t) => t.MailboxHash)?.MailboxHash || "").toLowerCase().trim();
+  const slug = companySlugFromEmail(email);
   // Always answer 200 for mail we won't process, so Postmark doesn't retry it forever.
-  if (!slug || !/^[a-z0-9-]{1,80}$/.test(slug)) return NextResponse.json({ ok: true, skipped: "no company address" });
+  if (!slug) return NextResponse.json({ ok: true, skipped: "no company address" });
 
   const db = createSupabaseAdmin();
   const { data: company } = await db.from("companies").select("id").eq("inbound_slug", slug).maybeSingle();
@@ -44,13 +38,24 @@ export async function POST(request: NextRequest) {
 
   // Server-side repo for that company (service role; every query is filtered by company_id)
   const repo = new SupabaseRepo(db, company.id);
-  const created: string[] = [];
+  let invoices = 0;
   for (const a of (email.Attachments ?? []).slice(0, 10)) {
-    if (!isSupportedType(a.ContentType)) continue; // skips logos in signatures, .docx, etc.
+    if (!isSupportedType(a.ContentType)) continue; // skips .docx, calendar invites, etc.
     const bytes = new Uint8Array(Buffer.from(a.Content, "base64"));
     if (bytes.byteLength > MAX_FILE_BYTES || bytes.byteLength < 2_000) continue; // tiny images are usually logos
-    const { invoice, count } = await receiveInvoiceFile(repo, { name: a.Name || "invoice", type: a.ContentType, bytes }, "email");
-    created.push(...Array(count).fill(invoice.id));
+    const { count } = await receiveInvoiceFile(repo, { name: a.Name || "invoice", type: a.ContentType, bytes }, "email");
+    invoices += count;
   }
-  return NextResponse.json({ ok: true, invoices: created.length });
+
+  // Keep a short record of every email, so people can see ones with no invoice
+  // (such as the confirmation code Gmail or Outlook sends when forwarding is set up).
+  await db.from("inbound_messages").insert({
+    company_id: company.id,
+    from_address: (email.From ?? "").slice(0, 300) || null,
+    subject: (email.Subject ?? "").slice(0, 300) || null,
+    snippet: emailSnippet(email),
+    invoices_created: invoices,
+  });
+
+  return NextResponse.json({ ok: true, invoices });
 }

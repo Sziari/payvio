@@ -17,8 +17,8 @@ export function setupStatus() {
     quickbooks: !!process.env.INTUIT_CLIENT_ID && !!process.env.INTUIT_CLIENT_SECRET,
     quickbooksEnv: (process.env.INTUIT_ENVIRONMENT || "sandbox") as "sandbox" | "production",
     encryption: !!process.env.TOKEN_ENCRYPTION_KEY || isDemo,
-    inboundEmail: !!process.env.INBOUND_EMAIL_SECRET && !!process.env.INBOUND_EMAIL_DOMAIN,
-    inboundDomain: process.env.INBOUND_EMAIL_DOMAIN || null,
+    inboundEmail:
+      !!process.env.INBOUND_EMAIL_SECRET && (!!process.env.INBOUND_EMAIL_ADDRESS || !!process.env.INBOUND_EMAIL_DOMAIN),
   };
 }
 export type SetupStatus = ReturnType<typeof setupStatus>;

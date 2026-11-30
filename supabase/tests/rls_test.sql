@@ -39,7 +39,7 @@ do $$ begin
   if (select count(*) from public.invoices) <> 0 then raise exception 'FAIL: Bob sees Alice''s invoices'; end if;
   if (select count(*) from public.companies) <> 1 then raise exception 'FAIL: Bob sees other companies'; end if;
   if (select count(*) from storage.objects) <> 0 then raise exception 'FAIL: Bob sees Alice''s files'; end if;
-  if (select inbound_slug from public.companies) <> 'advance-concrete-1' then raise exception 'FAIL: slug not unique'; end if;
+  if (select inbound_slug from public.companies) !~ '^advance-concrete-[a-z2-9]{6}$' then raise exception 'FAIL: invoice address has no random code'; end if;
 end $$;
 
 -- Bob cannot write into Alice's company
@@ -62,6 +62,25 @@ do $$ begin
   if (select count(*) from public.jobs where name = 'hack') <> 0 then raise exception 'FAIL: cross-company insert'; end if;
   if (select total_cents from public.invoices limit 1) <> 214560 then raise exception 'FAIL: cross-company update'; end if;
   if (select count(*) from storage.objects) <> 1 then raise exception 'FAIL: cross-company upload'; end if;
+end $$;
+
+-- Emails received are private to each company and written only by the server
+reset role;
+insert into public.inbound_messages (company_id, subject) values (:'a_id', 'Gmail Forwarding Confirmation 482910');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ begin
+  if (select count(*) from public.inbound_messages) <> 0 then raise exception 'FAIL: Bob sees Alice''s emails'; end if;
+  begin
+    insert into public.inbound_messages (company_id, subject) select id, 'x' from public.companies limit 1;
+    raise exception 'FAIL: user wrote an inbound email record';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  if (select count(*) from public.inbound_messages) <> 1 then raise exception 'FAIL: Alice cannot see her emails'; end if;
+  if (select count(distinct inbound_slug) from public.companies) <> 1 then raise exception 'FAIL: visibility'; end if;
 end $$;
 
 -- Secrets table is never readable by signed-in users (no table permission at all)

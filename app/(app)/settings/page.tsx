@@ -3,14 +3,14 @@ import { ChevronRight, Link2 } from "lucide-react";
 import { features } from "@/config/features";
 import { roles } from "@/config/workflows";
 import { requireContext } from "@/lib/data/context";
-import { setupStatus } from "@/lib/env";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
+import { inboundAddress } from "@/lib/inbound";
+import { CopyButton } from "@/components/copy-button";
 import { CompanyForm, InviteForm, SampleDataButton, TeamRow } from "./settings-forms";
 
 export default async function SettingsPage() {
   const { repo, user } = await requireContext();
   const [company, members, connections] = await Promise.all([repo.getCompany(), repo.listMembers(), repo.listConnections()]);
-  const setup = setupStatus();
   const isOwner = user.role === "owner";
 
   return (
@@ -38,13 +38,17 @@ export default async function SettingsPage() {
           <CardHeader title="Company" />
           <CompanyForm company={company} disabled={!["owner", "office_manager"].includes(user.role)} />
           {features.emailInbox && (
-            <p className="border-t border-border px-4 py-3 text-sm text-muted">
+            <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3 text-sm text-muted">
               Invoice email address:{" "}
-              <span className="font-mono text-text">
-                ap+{company.inboundSlug}@{setup.inboundDomain ?? "yourdomain.com"}
-              </span>
-              {!setup.inboundEmail && " (not set up yet)"}
-            </p>
+              {inboundAddress(company.inboundSlug) ? (
+                <>
+                  <span className="break-all font-mono text-text">{inboundAddress(company.inboundSlug)}</span>
+                  <CopyButton text={inboundAddress(company.inboundSlug)!} />
+                </>
+              ) : (
+                <span>not set up yet</span>
+              )}
+            </div>
           )}
         </Card>
 

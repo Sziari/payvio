@@ -172,6 +172,9 @@ export class DemoRepo implements Repo {
     const a = this.s.accounts.find((x) => x.id === id);
     if (a) a.includeInCash = include;
   }
+  async listInboundMessages() {
+    return []; // email-in needs Supabase; nothing in demo mode
+  }
   async listBankTransactions(limit = 50) {
     return this.s.transactions
       .map(({ plaidTransactionId: _p, ...t }) => { void _p; return clone(t); })

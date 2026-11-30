@@ -276,6 +276,23 @@ export class SupabaseRepo implements Repo {
       await this.from("bank_accounts").update({ include_in_cash: include }).eq("company_id", this.companyId).eq("id", id),
     );
   }
+  async listInboundMessages(limit = 10) {
+    const rows = check(
+      await this.from("inbound_messages")
+        .select("*")
+        .eq("company_id", this.companyId)
+        .order("received_at", { ascending: false })
+        .limit(limit),
+    );
+    return rows.map((r: Row) => ({
+      id: r.id,
+      from: r.from_address,
+      subject: r.subject,
+      snippet: r.snippet,
+      invoicesCreated: Number(r.invoices_created ?? 0),
+      receivedAt: r.received_at,
+    }));
+  }
   async listBankTransactions(limit = 50) {
     const rows = check(
       await this.from("bank_transactions")

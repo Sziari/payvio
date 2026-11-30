@@ -296,7 +296,8 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             <Step done={setup.plaid}>Bank connections: Plaid keys (above)</Step>
             <Step done={setup.quickbooks}>QuickBooks: Intuit keys (above)</Step>
             <Step done={setup.inboundEmail}>
-              Email-in invoices: <Env>INBOUND_EMAIL_DOMAIN</Env> and <Env>INBOUND_EMAIL_SECRET</Env> with Postmark inbound
+              Email-in invoices: <Env>INBOUND_EMAIL_ADDRESS</Env> (Postmark inbound address) or <Env>INBOUND_EMAIL_DOMAIN</Env>, plus{" "}
+              <Env>INBOUND_EMAIL_SECRET</Env>
             </Step>
           </ul>
           <div className="border-t border-border px-4 py-3 text-sm">

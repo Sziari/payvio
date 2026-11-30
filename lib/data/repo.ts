@@ -68,6 +68,18 @@ export interface Repo {
   listBankAccounts(): Promise<BankAccount[]>;
   setAccountIncluded(id: string, include: boolean): Promise<void>;
   listBankTransactions(limit?: number): Promise<BankTransaction[]>;
+
+  /** Recent emails received at the company's invoice address (newest first). */
+  listInboundMessages(limit?: number): Promise<InboundMessage[]>;
 }
+
+export type InboundMessage = {
+  id: string;
+  from: string | null;
+  subject: string | null;
+  snippet: string | null;
+  invoicesCreated: number;
+  receivedAt: string;
+};
 
 export type SessionUser = { id: string; email: string | null; role: Role };

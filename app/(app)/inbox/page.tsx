@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, Mail } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { features } from "@/config/features";
 import { invoiceWorkflow } from "@/config/workflows";
 import { requireContext } from "@/lib/data/context";
@@ -14,6 +14,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { cn } from "@/lib/utils";
 import type { Invoice } from "@/lib/types";
 import { Uploader } from "./uploader";
+import { EmailInCard } from "./email-in-card";
+import { inboundAddress } from "@/lib/inbound";
 
 const TABS = [
   { key: "review", label: "To review", match: (i: Invoice) => INBOX_STATUSES.includes(i.status) },
@@ -27,7 +29,12 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const { tab: tabParam } = await searchParams;
   const tab = TABS.find((t) => t.key === tabParam) ?? TABS[0];
   const { repo } = await requireContext();
-  const [invoices, jobs, company] = await Promise.all([repo.listInvoices(), repo.listJobs(), repo.getCompany()]);
+  const [invoices, jobs, company, messages] = await Promise.all([
+    repo.listInvoices(),
+    repo.listJobs(),
+    repo.getCompany(),
+    features.emailInbox ? repo.listInboundMessages(10) : Promise.resolve([]),
+  ]);
   const jobName = new Map(jobs.map((j) => [j.id, j.name]));
   const rows = invoices.filter(tab.match);
   const setup = setupStatus();
@@ -68,30 +75,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         <div className="lg:col-span-2">
           <Uploader />
         </div>
-        {features.emailInbox && (
-          <Card className="p-4">
-            <p className="flex items-center gap-2 text-sm font-semibold">
-              <Mail className="size-4" /> Email invoices in
-            </p>
-            {setup.inboundEmail ? (
-              <>
-                <p className="mt-2 text-sm text-muted">Ask suppliers to send invoices to, or forward them to:</p>
-                <p className="mt-2 break-all rounded-lg bg-surface-2 px-3 py-2 font-mono text-sm">
-                  ap+{company.inboundSlug}@{setup.inboundDomain}
-                </p>
-              </>
-            ) : (
-              <p className="mt-2 text-sm text-muted">
-                Not set up yet. Once it is, you&apos;ll get an address like{" "}
-                <span className="font-mono">ap+{company.inboundSlug}@yourdomain.com</span>. See{" "}
-                <Link href="/settings/connections" className="underline">
-                  Settings → Connections
-                </Link>
-                .
-              </p>
-            )}
-          </Card>
-        )}
+        {features.emailInbox && <EmailInCard address={inboundAddress(company.inboundSlug)} messages={messages} />}
       </div>
 
       <div className="mb-3 flex gap-1 overflow-x-auto">

@@ -8,18 +8,22 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const setup = setupStatus();
   let serverKey: "ok" | "missing" | "failed" = "missing";
+  let serverKeyProblem: string | null = null;
   if (!isDemo && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     try {
-      const { error } = await createSupabaseAdmin().from("companies").select("id", { head: true, count: "exact" });
+      const { error, status } = await createSupabaseAdmin().from("companies").select("id", { head: true, count: "exact" });
       serverKey = error ? "failed" : "ok";
-    } catch {
+      if (error) serverKeyProblem = status === 401 || status === 403 ? "key rejected (wrong key?)" : `database error ${status}`;
+    } catch (e) {
       serverKey = "failed";
+      serverKeyProblem = e instanceof TypeError ? "key has characters that can't be sent (extra text pasted?)" : "request failed";
     }
   }
   const body = {
     ok: !isDemo && serverKey === "ok",
     database: isDemo ? "demo" : "configured",
     serverKey,
+    serverKeyProblem,
     aiReading: setup.anthropic,
     bank: setup.plaid ? setup.plaidEnv : false,
     quickbooks: setup.quickbooks ? setup.quickbooksEnv : false,

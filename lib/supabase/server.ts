@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 /** Supabase client acting as the signed-in user. Row Level Security applies. */
 export async function createSupabaseServer() {
   const cookieStore = await cookies();
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!.trim(), process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!.trim(), {
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (list) => {
@@ -25,9 +25,10 @@ export async function createSupabaseServer() {
  * Only for server code that must write tokens or handle webhooks. Never import in the browser.
  */
 export function createSupabaseAdmin() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // .trim(): a key pasted with a stray space or line break otherwise fails before any request is sent
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set. See docs/SETUP.md.");
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!.trim(), key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

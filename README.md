@@ -16,7 +16,7 @@ npm run dev
 ```
 
 Open http://localhost:3000. With no keys it runs in **demo mode** on sample data.
-To go live, follow [docs/SETUP.md](docs/SETUP.md).
+To go live, follow [docs/SETUP.md](docs/SETUP.md). What's planned: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Customizing
 

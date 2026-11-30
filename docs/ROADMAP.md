@@ -1,0 +1,59 @@
+# Payvio roadmap
+
+Status key: ✅ done · 🟡 in progress · ⬜ not started
+
+## Now: Pilot with Advance Concrete
+
+**Product (built)**
+- ✅ Sign-up, company setup, team roles and invites
+- ✅ Jobs with budgets by cost type; job cost reports; CSV/Excel export
+- ✅ AP inbox: AI invoice reading, job matching, duplicate check, approvals
+- ✅ Statements with several invoices split into one invoice each
+- ✅ 13-week cash forecast with what-if dragging
+- ✅ Dashboard with drag-and-drop widgets
+- ✅ Bank connection (Plaid, test mode) and QuickBooks connection (built, keys needed)
+- ✅ Email-in invoices with guided Gmail/Outlook forwarding setup
+- ✅ "Get started" checklist for new customers
+- ✅ Home page, sign-in / create account page, Privacy Policy, Terms of Service
+- ✅ Security: company data walled off in the database; invoices changed only by the server after role checks
+
+**Setup in progress**
+- 🟡 Email-in: Postmark is holding the first test email (account in test mode; request approval)
+- ⬜ Advance Concrete: add active jobs, set up forwarding from ap@advanceconcreteca.com
+- ⬜ Legal pages: fill in legal business name, mailing address, contact email (`config/legal.ts`)
+- ⬜ Clean up test data (sample jobs, 3 duplicate "Payvio" test companies)
+
+**Before real customer data**
+- ⬜ Plaid Production access (apply at dashboard.plaid.com)
+- ⬜ Intuit production keys for QuickBooks (security questionnaire)
+- ⬜ Get new keys for the ones pasted in chat: Plaid Sandbox secret, Postmark server token, and confirm the pasted Anthropic key was deleted
+- ⬜ Supabase backups (Pro plan) and a separate test database
+- ⬜ Experienced engineer reviews the app for a few hours
+- ⬜ Lawyer reviews Privacy Policy and Terms
+
+## Next: Paid launch
+
+- ⬜ Own domain (for example payvio.com) for the website, sign-in emails and invoice addresses
+- ⬜ Branded sign-up and password emails (custom email sender in Supabase)
+- ⬜ Billing: Stripe subscriptions, free trial, plan limits
+- ⬜ Pricing page
+- ⬜ Final dashboard design (owner to design)
+- ⬜ Error alerts and uptime monitoring
+- ⬜ Usage limits so AI reading costs can't run away
+- ⬜ Account deletion and full data export
+- ⬜ Vercel Pro (required for business use)
+- ⬜ Company entity, business insurance (cyber liability), trademark check on "Payvio"
+
+## Later: Grow
+
+- ⬜ **Procore integration**
+  - Connect a subcontractor's Procore login (OAuth); start as a private app, no Marketplace listing needed for the pilot
+  - Import jobs: project name, number, address, contract value
+  - Pull pay app / subcontractor invoice status so expected customer payments in the cash forecast fill in by themselves
+  - Later: submit pay apps to Procore
+  - First: create a Procore developer account (developers.procore.com) and check how a sub's login sees GC-owned projects
+- ⬜ Pay apps (progress billing)
+- ⬜ California preliminary notices and lien waivers
+- ⬜ QuickBooks App Store listing
+- ⬜ Procore App Marketplace listing
+- ⬜ Security certification (SOC 2) for larger customers

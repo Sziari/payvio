@@ -10,6 +10,8 @@ import { findDuplicate } from "@/lib/duplicates";
 import { buildForecast } from "@/lib/forecast";
 import { Notice, PageHeader } from "@/components/ui";
 import { DashboardGrid } from "@/components/widgets/dashboard-grid";
+import { GetStartedChecklist, type ChecklistItem } from "@/components/onboarding/checklist";
+import { features } from "@/config/features";
 import type { DashboardData } from "@/components/widgets/types";
 
 async function saveLayout(layout: WidgetPlacement[] | null) {
@@ -36,7 +38,7 @@ async function saveLayout(layout: WidgetPlacement[] | null) {
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
   const { repo } = await requireContext();
-  const [company, invoices, jobs, payments, recurring, accounts, saved] = await Promise.all([
+  const [company, invoices, jobs, payments, recurring, accounts, saved, connections, emails] = await Promise.all([
     repo.getCompany(),
     repo.listInvoices(),
     repo.listJobs(),
@@ -44,6 +46,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     repo.listRecurring(),
     repo.listBankAccounts(),
     repo.getLayout(),
+    repo.listConnections(),
+    repo.listInboundMessages(1),
   ]);
   const today = todayISO();
   const cash = cashOnHandCents(company, accounts);
@@ -82,14 +86,63 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     materialByMonth: costByMonth(invoices, { costType: "Material", months: 6, today }),
   };
 
+  const checklist: ChecklistItem[] = [
+    {
+      key: "company",
+      title: "Add your company details",
+      detail: "Address and phone, for your records and reports.",
+      href: "/settings",
+      done: !!company.address && !!company.city,
+    },
+    {
+      key: "jobs",
+      title: "Add your active jobs",
+      detail: "Job numbers and site addresses let invoices match to the right job.",
+      href: "/jobs/new",
+      done: jobs.some((j) => !j.archived),
+    },
+    ...(features.emailInbox
+      ? [
+          {
+            key: "email",
+            title: "Set up invoice email",
+            detail: "Forward supplier invoices from your AP mailbox. Takes about 5 minutes.",
+            href: "/settings/email",
+            done: emails.length > 0,
+          },
+        ]
+      : []),
+    {
+      key: "invoice",
+      title: "Review your first invoice",
+      detail: "Upload one, check what the AI read, and press Confirm.",
+      href: "/inbox",
+      done: invoices.some((i) => !!i.confirmedAt),
+    },
+    {
+      key: "cash",
+      title: "Set up your cash forecast",
+      detail: "Payroll, loans and leases, plus what customers owe you.",
+      href: "/forecast",
+      done: recurring.length > 0 && payments.length > 0,
+    },
+    ...(features.bankFeed
+      ? [{ key: "bank", title: "Connect your bank", detail: "Cash on hand updates by itself.", href: "/settings/connections", done: connections.some((c) => c.provider === "plaid") }]
+      : []),
+    ...(features.quickbooksSync
+      ? [{ key: "qbo", title: "Connect QuickBooks", detail: "Send approved bills over without retyping.", href: "/settings/connections", done: connections.some((c) => c.provider === "quickbooks") }]
+      : []),
+  ];
+
   return (
     <>
       <PageHeader title="Dashboard" description={`${company.name} · ${brand.tagline}`} />
       {welcome && (
         <Notice tone="success" className="mb-4" title={`Welcome to ${brand.name}!`}>
-          Start by adding your jobs, then upload a few supplier invoices. You can also load sample data from Settings to look around.
+          Follow the steps below to get set up. Most companies finish in under an hour.
         </Notice>
       )}
+      <GetStartedChecklist items={checklist} companyId={company.id} />
       <DashboardGrid data={data} layout={saved ?? defaultDashboard} isCustom={!!saved} onSave={saveLayout} />
     </>
   );

@@ -47,3 +47,36 @@ describe("email preview", () => {
     expect(snippet).toContain("482910");
   });
 });
+
+import { gmailForwardingConfirmation, providerFromMx } from "@/lib/inbound";
+
+describe("email provider detection", () => {
+  it("spots Google Workspace and Microsoft 365", () => {
+    expect(providerFromMx(["aspmx.l.google.com.", "alt1.aspmx.l.google.com"])).toBe("google");
+    expect(providerFromMx(["advanceconcreteca-com.mail.protection.outlook.com"])).toBe("microsoft");
+    expect(providerFromMx(["mx1.someisp.net"])).toBe("other");
+  });
+});
+
+describe("Gmail forwarding confirmation", () => {
+  it("pulls out the code and Google's link", () => {
+    const r = gmailForwardingConfirmation({
+      subject: "(#482910337) Gmail Forwarding Confirmation - Receive Mail from ap@advanceconcreteca.com",
+      snippet:
+        "ap@advanceconcreteca.com has requested to automatically forward mail to your email address. Confirmation code: 482910337 To allow, click https://mail-settings.google.com/mail/vf-abc123 If you click the link and it appears to be broken...",
+    });
+    expect(r?.code).toBe("482910337");
+    expect(r?.link).toBe("https://mail-settings.google.com/mail/vf-abc123");
+  });
+  it("never shows a link to another site", () => {
+    const r = gmailForwardingConfirmation({
+      subject: "Gmail Forwarding Confirmation",
+      snippet: "Confirmation code: 12345678 click https://evil.example.com/google.com/x",
+    });
+    expect(r?.code).toBe("12345678");
+    expect(r?.link).toBeNull();
+  });
+  it("ignores ordinary emails", () => {
+    expect(gmailForwardingConfirmation({ subject: "Invoice 4410", snippet: "Please find attached" })).toBeNull();
+  });
+});

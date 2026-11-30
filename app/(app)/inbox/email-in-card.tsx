@@ -34,6 +34,9 @@ export function EmailInCard({ address, messages }: { address: string | null; mes
       <p className="mt-2 break-all rounded-lg bg-surface-2 px-3 py-2 font-mono text-sm">{address}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <CopyButton text={address} label="Copy address" />
+        <Link href="/settings/email" className="text-sm font-medium underline">
+          Guided setup →
+        </Link>
       </div>
 
       <details className="mt-3 text-sm">

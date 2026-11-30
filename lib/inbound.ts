@@ -60,7 +60,32 @@ export function inboundAddress(
 }
 
 /** Short plain-text preview of an email, for showing in the app (e.g. a forwarding confirmation code). */
-export function emailSnippet(email: PostmarkInbound, max = 600): string | null {
+export function emailSnippet(email: PostmarkInbound, max = 1200): string | null {
   const text = (email.TextBody || email.StrippedTextReply || "").replace(/\s+/g, " ").trim();
   return text ? text.slice(0, max) : null;
+}
+
+export type MailProvider = "google" | "microsoft" | "other";
+
+/** Which email system a domain uses, from its MX (mail server) records. */
+export function providerFromMx(hosts: string[]): MailProvider {
+  const h = hosts.map((x) => x.toLowerCase().replace(/\.$/, ""));
+  if (h.some((x) => x.endsWith("google.com") || x.endsWith("googlemail.com"))) return "google";
+  if (h.some((x) => x.endsWith("outlook.com") || x.endsWith("protection.outlook.com") || x.endsWith("office365.us"))) {
+    return "microsoft";
+  }
+  return "other";
+}
+
+/**
+ * Gmail sends a confirmation email to a new forwarding address. Find its code (and Google's own link)
+ * so the customer can finish setup without hunting for it.
+ */
+export function gmailForwardingConfirmation(m: { subject: string | null; snippet: string | null }) {
+  const text = `${m.subject ?? ""} ${m.snippet ?? ""}`;
+  if (!/forwarding confirmation|forward mail|automatically forward/i.test(text)) return null;
+  const code = /confirmation code[:\s]*([0-9]{6,12})/i.exec(text)?.[1] ?? /\(#([0-9]{6,12})\)/.exec(text)?.[1] ?? null;
+  // Only ever show links that go to Google's own settings site
+  const link = /(https:\/\/(?:mail-settings|mail)\.google\.com\/[^\s"<>]+)/.exec(text)?.[1] ?? null;
+  return code || link ? { code, link } : null;
 }

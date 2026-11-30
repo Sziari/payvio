@@ -18,7 +18,10 @@ trucking, equipment, labor, finance charges) vs budget.
 (payroll, loans, leases) and open supplier invoices.
 5. Connections: bank feed (Plaid) and QuickBooks Online sync. Connecting must be
 one button on Settings > Connections, with plain-English help when keys are missing.
-6. Later: pay apps, CA preliminary notices and lien waivers.
+6. Procore (after the pilot): connect a subcontractor's Procore login (OAuth) to import jobs
+(project name, number, address, contract value) and pull subcontractor invoice / pay app status so
+expected customer payments in the cash forecast fill in by themselves. Later: submit pay apps to Procore.
+7. Later: pay apps, CA preliminary notices and lien waivers.
 
 ## Tech stack
 - Next.js (App Router) + TypeScript + Tailwind CSS + shadcn-style components in /components/ui

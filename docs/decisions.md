@@ -10,3 +10,6 @@ One line per decision, newest at the bottom.
 - 2026-11-25: Bank and QuickBooks turned on by default (config/features.ts); each shows setup steps until its keys are added.
 - 2026-11-25: QuickBooks: Payvio only adds (bills, vendor credits, vendors). It never edits or deletes anything in QuickBooks.
 - 2026-11-25: Dashboard visual design is intentionally plain; the owner will design it at the end.
+- 2026-11-30: Add a Procore integration after the pilot. First piece: import jobs and pull pay app / payment status into the cash forecast. Check first how a subcontractor's login sees data on GC-owned Procore projects; start as a private app (no Marketplace listing needed for the pilot).
+- 2026-11-30: Advance Concrete is the first real customer (pilot). "Payvio" company in the database is the internal test account.
+- 2026-11-30: Email-in uses Postmark's inbound address until Payvio has its own domain; customers auto-forward from their own AP mailbox.

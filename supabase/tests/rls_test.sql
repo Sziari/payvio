@@ -10,7 +10,24 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 select public.create_company('Advance Concrete') as a_id \gset
 insert into public.jobs (company_id, name, address, city) values (:'a_id', 'Dixon', '2700 Plaza Ct', 'Dixon');
+-- Invoices are written by the server (service role), never directly by users
+reset role;
 insert into public.invoices (company_id, vendor_name, total_cents) values (:'a_id', 'CalPortland', 214560);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  if (select count(*) from public.invoices) <> 1 then raise exception 'FAIL: member cannot read own invoice'; end if;
+  begin
+    update public.invoices set status = 'Approved', approvals = '[{"role":"owner"}]';
+    raise exception 'FAIL: member changed an invoice directly';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.invoices (company_id, vendor_name) select company_id, 'x' from public.invoices limit 1;
+    raise exception 'FAIL: member created an invoice directly';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
 insert into storage.objects (bucket_id, name) values ('invoices', :'a_id' || '/inv1.pdf');
 
 -- Bob signs up and creates Company B
@@ -37,7 +54,9 @@ insert into public.jobs (company_id, name) values (:'a_id', 'hack');
 insert into storage.objects (bucket_id, name) values ('invoices', :'a_id' || '/evil.pdf');
 insert into storage.objects (bucket_id, name) values ('invoices', 'not-a-uuid/evil.pdf');
 \set ON_ERROR_STOP on
+\set ON_ERROR_STOP off
 update public.invoices set total_cents = 0 where company_id = :'a_id';
+\set ON_ERROR_STOP on
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 do $$ begin
   if (select count(*) from public.jobs where name = 'hack') <> 0 then raise exception 'FAIL: cross-company insert'; end if;

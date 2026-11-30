@@ -102,10 +102,24 @@ function check(res: { data: unknown; error: { message: string } | null }): any {
 
 export class SupabaseRepo implements Repo {
   readonly mode = "live" as const;
-  constructor(private db: SupabaseClient, readonly companyId: string) {}
+  /**
+   * @param db      reads (and most writes) run as the signed-in user, so Row Level Security applies
+   * @param companyId the company this user was verified to belong to
+   * @param writer  invoices are written only by the server (service role), after the app has checked
+   *                the user's role. Signed-in users cannot change invoices directly (0004_lock_invoice_writes.sql).
+   */
+  constructor(
+    private db: SupabaseClient,
+    readonly companyId: string,
+    private writer: SupabaseClient = db,
+  ) {}
 
   private from(table: string) {
     return this.db.from(table);
+  }
+
+  private writeInvoices() {
+    return this.writer.from("invoices");
   }
 
   async getCompany() {
@@ -175,15 +189,15 @@ export class SupabaseRepo implements Repo {
   }
   async createInvoice(input: NewInvoice) {
     const r = check(
-      await this.from("invoices").insert({ ...toColumns(input), company_id: this.companyId }).select("*").single(),
+      await this.writeInvoices().insert({ ...toColumns(input), company_id: this.companyId }).select("*").single(),
     );
     return map.invoice(r);
   }
   async updateInvoice(id: string, patch: NewInvoice & { extraction?: unknown }) {
-    check(await this.from("invoices").update(toColumns(patch)).eq("company_id", this.companyId).eq("id", id));
+    check(await this.writeInvoices().update(toColumns(patch)).eq("company_id", this.companyId).eq("id", id));
   }
   async deleteInvoice(id: string) {
-    check(await this.from("invoices").delete().eq("company_id", this.companyId).eq("id", id));
+    check(await this.writeInvoices().delete().eq("company_id", this.companyId).eq("id", id));
   }
 
   async uploadFile(fileName: string, mime: string, bytes: Uint8Array) {

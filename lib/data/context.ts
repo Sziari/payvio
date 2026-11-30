@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { isDemo } from "@/lib/env";
 import { DEMO_USER, DemoRepo } from "@/lib/data/demo";
 import { SupabaseRepo } from "@/lib/data/supabase";
-import { createSupabaseServer } from "@/lib/supabase/server";
+import { createSupabaseAdmin, createSupabaseServer } from "@/lib/supabase/server";
 import type { Repo, SessionUser } from "@/lib/data/repo";
 
 export type AppContext = { repo: Repo; user: SessionUser };
@@ -34,7 +34,8 @@ export const loadContext = cache(async (): Promise<
   if (!membership) return { repo: null, user: { id: user.id, email: user.email ?? null } };
 
   return {
-    repo: new SupabaseRepo(db, membership.company_id),
+    // Invoice writes go through the server's own key, only after the checks in the app's actions.
+    repo: new SupabaseRepo(db, membership.company_id, createSupabaseAdmin()),
     user: { id: user.id, email: user.email ?? null, role: membership.role },
   };
 });

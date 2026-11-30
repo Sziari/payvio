@@ -1,26 +1,9 @@
-import { brand } from "@/config/brand";
-import { AuthForm } from "../auth-form";
-import { signUp } from "../actions";
+import { redirect } from "next/navigation";
+import { isDemo } from "@/lib/env";
+import { loadContext } from "@/lib/data/context";
+import { AuthTabs } from "../auth-tabs";
 
-export default function SignupPage() {
-  return (
-    <AuthForm
-      title={`Create your ${brand.name} account`}
-      subtitle="It takes about a minute."
-      action={signUp}
-      submitLabel="Create account"
-      fields={[
-        { name: "email", label: "Work email", type: "email", autoComplete: "email" },
-        {
-          name: "password",
-          label: "Password",
-          type: "password",
-          autoComplete: "new-password",
-          hint: "At least 8 characters.",
-        },
-      ]}
-      footer={{ text: "Already have an account?", href: "/login", link: "Sign in" }}
-      consent
-    />
-  );
+export default async function SignupPage() {
+  if (!isDemo && (await loadContext()).user) redirect("/dashboard");
+  return <AuthTabs initial="signup" />;
 }

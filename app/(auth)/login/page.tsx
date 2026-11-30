@@ -1,20 +1,16 @@
-import { brand } from "@/config/brand";
-import { AuthForm } from "../auth-form";
-import { signIn } from "../actions";
+import { redirect } from "next/navigation";
+import { isDemo } from "@/lib/env";
+import { loadContext } from "@/lib/data/context";
+import { AuthTabs } from "../auth-tabs";
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ link?: string }> }) {
+  const { link } = await searchParams;
+  // Already signed in (and not in demo mode): go straight to the app
+  if (!isDemo && (await loadContext()).user) redirect("/dashboard");
   return (
-    <AuthForm
-      title={`Sign in to ${brand.name}`}
-      subtitle="Welcome back."
-      action={signIn}
-      submitLabel="Sign in"
-      fields={[
-        { name: "email", label: "Email", type: "email", autoComplete: "email" },
-        { name: "password", label: "Password", type: "password", autoComplete: "current-password" },
-      ]}
-      footer={{ text: "New here?", href: "/signup", link: "Create an account" }}
-      extraLink={{ href: "/forgot-password", label: "Forgot your password?" }}
+    <AuthTabs
+      initial="signin"
+      notice={link === "expired" ? "That email link has expired or was already used. Sign in, or ask for a new link." : null}
     />
   );
 }

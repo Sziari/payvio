@@ -35,7 +35,13 @@ export const loadContext = cache(async (): Promise<
 
   return {
     // Invoice writes go through the server's own key, only after the checks in the app's actions.
-    repo: new SupabaseRepo(db, membership.company_id, createSupabaseAdmin()),
+    // Until the server key is verified (see /api/health) and 0004_lock_invoice_writes.sql is applied,
+    // set INVOICE_WRITES_VIA_SERVER=false to keep writing invoices as the signed-in user.
+    repo: new SupabaseRepo(
+      db,
+      membership.company_id,
+      process.env.INVOICE_WRITES_VIA_SERVER === "true" ? createSupabaseAdmin() : db,
+    ),
     user: { id: user.id, email: user.email ?? null, role: membership.role },
   };
 });

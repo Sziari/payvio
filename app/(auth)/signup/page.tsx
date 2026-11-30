@@ -20,6 +20,7 @@ export default function SignupPage() {
         },
       ]}
       footer={{ text: "Already have an account?", href: "/login", link: "Sign in" }}
+      consent
     />
   );
 }

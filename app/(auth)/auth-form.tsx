@@ -14,9 +14,11 @@ type Props = {
   fields: { name: string; label: string; type?: string; autoComplete?: string; hint?: string }[];
   footer?: { text: string; href: string; link: string };
   extraLink?: { href: string; label: string };
+  /** Show "By continuing you agree to the Terms and Privacy Policy" */
+  consent?: boolean;
 };
 
-export function AuthForm({ title, subtitle, action, submitLabel, fields, footer, extraLink }: Props) {
+export function AuthForm({ title, subtitle, action, submitLabel, fields, footer, extraLink, consent }: Props) {
   const [state, formAction, pending] = useActionState(action, undefined);
   return (
     <main className="grid min-h-screen place-items-center px-4 py-10">
@@ -50,6 +52,13 @@ export function AuthForm({ title, subtitle, action, submitLabel, fields, footer,
             </Link>
           </p>
         )}
+        {consent && (
+          <p className="mt-4 text-center text-xs text-muted">
+            By continuing you agree to the{" "}
+            <Link href="/terms" className="underline">Terms of Service</Link> and{" "}
+            <Link href="/privacy" className="underline">Privacy Policy</Link>.
+          </p>
+        )}
         {footer && (
           <p className="mt-4 text-center text-sm text-muted">
             {footer.text}{" "}
@@ -58,6 +67,10 @@ export function AuthForm({ title, subtitle, action, submitLabel, fields, footer,
             </Link>
           </p>
         )}
+        <p className="mt-8 flex justify-center gap-4 text-xs text-muted">
+          <Link href="/privacy" className="hover:text-text">Privacy</Link>
+          <Link href="/terms" className="hover:text-text">Terms</Link>
+        </p>
       </div>
     </main>
   );

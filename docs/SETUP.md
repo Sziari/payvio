@@ -32,15 +32,17 @@ Open http://localhost:3000. Without any keys you'll see **demo mode**: sample co
 
 1. Create a free project at [supabase.com](https://supabase.com). Pick a region near California (e.g. West US).
 2. Open **SQL Editor**, paste the contents of `supabase/migrations/0001_init.sql`, press **Run**.
-   Then do the same with `supabase/migrations/0002_storage.sql` and `supabase/migrations/0003_grants.sql`
-   (newer Supabase projects need the third file, or sign-up loops back to the company-name page).
+   Then do the same, in order, with `0002_storage.sql`, `0003_grants.sql` and `0004_lock_invoice_writes.sql`
+   (newer Supabase projects need 0003, or sign-up loops back to the company-name page).
+   0004 means only the server can change invoices, so also set `INVOICE_WRITES_VIA_SERVER=true` (step 5).
 3. **Project Settings → API**: copy
    - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon` `public` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (keep this one secret)
 4. **Authentication → URL Configuration**: set Site URL to `http://localhost:3000` (later, your Vercel address)
    and add `http://localhost:3000/auth/callback` to Redirect URLs.
-5. Also set `TOKEN_ENCRYPTION_KEY` to any long random text (run `openssl rand -base64 32`).
+5. Also set `TOKEN_ENCRYPTION_KEY` to any long random text (run `openssl rand -base64 32`) and
+   `INVOICE_WRITES_VIA_SERVER=true`. After deploying, open `/api/health`: it should say `"serverKey":"ok"`.
 6. Restart `npm run dev`, go to http://localhost:3000, and **Create an account**.
 7. Optional: **Settings → Load sample data** fills your new company with the same sample data.
 8. Turn on backups: Supabase → Database → Backups. Use a separate Supabase project for testing.

@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function JobSectionNav({ jobId, invoiceCount, billCount, changeOrderCount }: { jobId: string; invoiceCount: number; billCount: number; changeOrderCount: number }) {
+export function JobSectionNav({ jobId, invoiceCount, billCount, changeOrderCount, estimateCount }: { jobId: string; invoiceCount: number; billCount: number; changeOrderCount: number; estimateCount: number }) {
   const pathname = usePathname();
   const base = `/jobs/${jobId}`;
   const items: { href: string; label: string; sub?: string; icon?: React.ReactNode; count?: number; active: boolean }[] = [
     { href: base, label: "Overview", active: pathname === base },
+    { href: `${base}/estimates`, label: "Estimates", count: estimateCount, active: pathname.startsWith(`${base}/estimates`) },
     { href: `${base}/contract`, label: "Prime contract", active: pathname.startsWith(`${base}/contract`) },
     {
       href: `${base}/change-orders`,

@@ -19,6 +19,8 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 - ✅ Progress billing invoices (schedule of values), PDF and client page in the owner's sample layout
 - ✅ Schedule of values on each job; Prime contract page (projected income, paid / processing / unpaid, work completed)
 - ✅ Client change orders: line items with markup, send for online approval, approved ones join the prime contract
+- ✅ Estimates: line items with markup, groups and % fees; payment schedule; add-ons (project summary, terms, files, cover page, e-signature, expiry); client accepts online and it becomes the schedule of values
+- ✅ Retention % per schedule-of-values line
 - ✅ Settings: Profile, Business details with live invoice preview, company logo on invoices, invoice defaults (memo, payment terms, retention)
 - ✅ "Get started" checklist for new customers
 - ✅ Home page, sign-in / create account page, Privacy Policy, Terms of Service
@@ -54,7 +56,7 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 
 ## Later: Grow
 
-- ⬜ Estimates, plus change order extras: PDF download, terms and conditions, AI-drafted line items, attachments (plans, photos)
+- ⬜ Estimates and change orders: PDF download, item library, AI estimating from uploaded plans (Plans tab), default terms in Settings
 
 - ⬜ **Procore integration**
   - Connect a subcontractor's Procore login (OAuth); start as a private app, no Marketplace listing needed for the pilot

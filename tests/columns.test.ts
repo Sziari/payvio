@@ -42,3 +42,13 @@ it("knows every change order field", async () => {
   };
   expect(() => toColumns(co)).not.toThrow();
 });
+
+it("knows every estimate field", async () => {
+  const { toColumns } = await import("@/lib/data/supabase");
+  const e: Required<import("@/lib/data/repo").NewEstimate & import("@/lib/data/repo").EstimateEvents> = {
+    jobId: "j", name: "n", rows: [], paymentSchedule: null, summary: null, terms: null, coverPage: false, requireSignature: false,
+    expiresOn: null, files: [], amountCents: 0, publicToken: "x", status: "draft", sentAt: null, sentTo: null, viewedAt: null,
+    acceptedAt: null, acceptedByName: null, declinedAt: null, declineReason: null,
+  };
+  expect(() => toColumns(e)).not.toThrow();
+});

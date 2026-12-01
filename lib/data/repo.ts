@@ -1,6 +1,7 @@
 import type { Role } from "@/config/workflows";
 import type { CustomerInvoice } from "@/lib/customer-invoices";
 import type { ChangeOrder } from "@/lib/change-orders";
+import type { Estimate } from "@/lib/estimates";
 import type {
   BankAccount,
   BankTransaction,
@@ -83,6 +84,12 @@ export interface Repo {
   createCustomerInvoice(input: NewCustomerInvoice): Promise<CustomerInvoice>;
   updateCustomerInvoice(id: string, patch: Partial<NewCustomerInvoice> & CustomerInvoiceEvents): Promise<void>;
   deleteCustomerInvoice(id: string): Promise<void>;
+  // Estimates (sent to the client to accept)
+  listEstimates(): Promise<Estimate[]>;
+  getEstimate(id: string): Promise<Estimate | null>;
+  createEstimate(input: NewEstimate): Promise<Estimate>;
+  updateEstimate(id: string, patch: Partial<NewEstimate> & EstimateEvents): Promise<void>;
+  deleteEstimate(id: string): Promise<void>;
   // Change orders (sent to the client for approval)
   listChangeOrders(): Promise<ChangeOrder[]>;
   getChangeOrder(id: string): Promise<ChangeOrder | null>;
@@ -111,6 +118,13 @@ export type NewCustomerInvoice = Pick<
   CustomerInvoice,
   "jobId" | "billToName" | "billToEmail" | "billToAddress" | "issueDate" | "dueDate" | "poNumber" | "lineItems" | "taxCents" | "retentionPercent" | "notes"
 > & { publicToken: string };
+export type NewEstimate = Pick<
+  Estimate,
+  "jobId" | "name" | "rows" | "paymentSchedule" | "summary" | "terms" | "coverPage" | "requireSignature" | "expiresOn" | "files" | "amountCents"
+> & { publicToken: string };
+export type EstimateEvents = Partial<
+  Pick<Estimate, "status" | "sentAt" | "sentTo" | "viewedAt" | "acceptedAt" | "acceptedByName" | "declinedAt" | "declineReason">
+>;
 export type NewChangeOrder = Pick<ChangeOrder, "jobId" | "title" | "description" | "lineItems" | "sovLines" | "amountCents" | "daysAdded"> & { publicToken: string };
 export type ChangeOrderEvents = Partial<
   Pick<ChangeOrder, "status" | "sentAt" | "sentTo" | "viewedAt" | "approvedAt" | "approvedByName" | "declinedAt" | "declineReason">

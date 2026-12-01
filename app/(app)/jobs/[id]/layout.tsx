@@ -9,10 +9,11 @@ import { JobSectionNav } from "./section-nav";
 export default async function JobLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { repo } = await requireContext();
-  const [job, customerInvoices, bills, changeOrders] = await Promise.all([repo.getJob(id), repo.listCustomerInvoices(), repo.listInvoices(), repo.listChangeOrders()]);
+  const [job, customerInvoices, bills, changeOrders, estimates] = await Promise.all([repo.getJob(id), repo.listCustomerInvoices(), repo.listInvoices(), repo.listChangeOrders(), repo.listEstimates()]);
   if (!job) notFound();
   const invoiceCount = customerInvoices.filter((i) => i.jobId === job.id && i.status !== "void").length;
   const billCount = bills.filter((b) => b.jobId === job.id).length;
+  const estimateCount = estimates.filter((e) => e.jobId === job.id && e.status !== "void").length;
   const changeOrderCount = changeOrders.filter((c) => c.jobId === job.id && c.status !== "void").length;
 
   return (
@@ -50,7 +51,7 @@ export default async function JobLayout({ children, params }: { children: React.
           )}
         </dl>
 
-        <JobSectionNav jobId={job.id} invoiceCount={invoiceCount} billCount={billCount} changeOrderCount={changeOrderCount} />
+        <JobSectionNav jobId={job.id} invoiceCount={invoiceCount} billCount={billCount} changeOrderCount={changeOrderCount} estimateCount={estimateCount} />
       </aside>
 
       <div className="min-w-0">{children}</div>

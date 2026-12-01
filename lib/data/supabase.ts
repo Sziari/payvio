@@ -5,6 +5,8 @@ import type {
   CustomerInvoiceEvents,
   NewCustomerInvoice,
   NewChangeOrder,
+  NewEstimate,
+  EstimateEvents,
   ChangeOrderEvents,
   NewInvoice,
   NewClient,
@@ -15,6 +17,7 @@ import type {
 } from "@/lib/data/repo";
 import type { CustomerInvoice } from "@/lib/customer-invoices";
 import type { ChangeOrder } from "@/lib/change-orders";
+import type { Estimate } from "@/lib/estimates";
 import type {
   BankAccount,
   BankTransaction,
@@ -79,6 +82,13 @@ export const map = {
     publicToken: r.public_token, sentAt: r.sent_at, sentTo: r.sent_to, viewedAt: r.viewed_at,
     paidAt: r.paid_at, paidAmountCents: numOrNull(r.paid_amount_cents), voidedAt: r.voided_at, createdAt: r.created_at,
   }),
+  estimate: (r: Row): Estimate => ({
+    id: r.id, jobId: r.job_id, number: Number(r.number), name: r.name, status: r.status, rows: r.rows ?? [],
+    paymentSchedule: r.payment_schedule ?? null, summary: r.summary, terms: r.terms, coverPage: !!r.cover_page,
+    requireSignature: !!r.require_signature, expiresOn: r.expires_on ?? null, files: r.files ?? [], amountCents: num(r.amount_cents),
+    publicToken: r.public_token, sentAt: r.sent_at, sentTo: r.sent_to, viewedAt: r.viewed_at, acceptedAt: r.accepted_at,
+    acceptedByName: r.accepted_by_name, declinedAt: r.declined_at, declineReason: r.decline_reason, createdAt: r.created_at,
+  }),
   changeOrder: (r: Row): ChangeOrder => ({
     id: r.id, jobId: r.job_id, number: Number(r.number), status: r.status, title: r.title, description: r.description,
     lineItems: r.line_items ?? [], sovLines: r.sov_lines ?? [],
@@ -128,7 +138,7 @@ const COLUMN: Record<string, string> = {
   billToName: "bill_to_name", billToEmail: "bill_to_email", billToAddress: "bill_to_address",
   issueDate: "issue_date", poNumber: "po_number", retentionPercent: "retention_percent",
   publicToken: "public_token", sentAt: "sent_at", sentTo: "sent_to", viewedAt: "viewed_at",
-  paidAmountCents: "paid_amount_cents", voidedAt: "voided_at", notes: "notes", title: "title", description: "description", daysAdded: "days_added", sovLines: "sov_lines", approvedAt: "approved_at", approvedByName: "approved_by_name", declinedAt: "declined_at", declineReason: "decline_reason",
+  paidAmountCents: "paid_amount_cents", voidedAt: "voided_at", notes: "notes", title: "title", description: "description", daysAdded: "days_added", sovLines: "sov_lines", rows: "rows", paymentSchedule: "payment_schedule", summary: "summary", terms: "terms", coverPage: "cover_page", requireSignature: "require_signature", expiresOn: "expires_on", files: "files", acceptedAt: "accepted_at", acceptedByName: "accepted_by_name", approvedAt: "approved_at", approvedByName: "approved_by_name", declinedAt: "declined_at", declineReason: "decline_reason",
 };
 
 export function toColumns(patch: Record<string, unknown>): Row {
@@ -374,6 +384,30 @@ export class SupabaseRepo implements Repo {
   }
   async deleteCustomerInvoice(id: string) {
     check(await this.from("customer_invoices").delete().eq("company_id", this.companyId).eq("id", id));
+  }
+  async listEstimates() {
+    const rows = check(await this.from("estimates").select("*").eq("company_id", this.companyId).order("number", { ascending: false }));
+    return (rows as Row[]).map(map.estimate);
+  }
+  async getEstimate(id: string) {
+    const r = check(await this.from("estimates").select("*").eq("company_id", this.companyId).eq("id", id).maybeSingle());
+    return r ? map.estimate(r) : null;
+  }
+  async createEstimate(input: NewEstimate) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const last = check(await this.from("estimates").select("number").eq("company_id", this.companyId).order("number", { ascending: false }).limit(1));
+      const number = (last[0]?.number ?? 0) + 1;
+      const res = await this.from("estimates").insert({ ...toColumns(input), company_id: this.companyId, number }).select("*").single();
+      if (!res.error) return map.estimate(res.data);
+      if (!/duplicate key/i.test(res.error.message)) throw new Error(res.error.message);
+    }
+    throw new Error("Couldn't pick an estimate number. Try again.");
+  }
+  async updateEstimate(id: string, patch: Partial<NewEstimate> & EstimateEvents) {
+    check(await this.from("estimates").update({ ...toColumns(patch), updated_at: new Date().toISOString() }).eq("company_id", this.companyId).eq("id", id));
+  }
+  async deleteEstimate(id: string) {
+    check(await this.from("estimates").delete().eq("company_id", this.companyId).eq("id", id));
   }
   async listChangeOrders() {
     const rows = check(await this.from("change_orders").select("*").eq("company_id", this.companyId).order("number", { ascending: false }));

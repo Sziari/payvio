@@ -5,6 +5,8 @@ import type {
   CustomerInvoiceEvents,
   NewCustomerInvoice,
   NewChangeOrder,
+  NewEstimate,
+  EstimateEvents,
   ChangeOrderEvents,
   NewInvoice,
   NewClient,
@@ -15,6 +17,7 @@ import type {
 } from "@/lib/data/repo";
 import type { CustomerInvoice } from "@/lib/customer-invoices";
 import type { ChangeOrder } from "@/lib/change-orders";
+import type { Estimate } from "@/lib/estimates";
 import { addDays, todayISO } from "@/lib/dates";
 import type {
   BankAccount,
@@ -48,6 +51,7 @@ export type DemoStore = {
   files: Map<string, { bytes: Uint8Array; mime: string }>;
   customerInvoices: CustomerInvoice[];
   changeOrders: ChangeOrder[];
+  estimates: Estimate[];
   profile: { fullName: string | null; phone: string | null };
 };
 
@@ -94,6 +98,7 @@ function createStore(): DemoStore {
     files: new Map(),
     customerInvoices: sampleCustomerInvoices(),
     changeOrders: [],
+    estimates: [],
     profile: { fullName: null, phone: null },
   };
 }
@@ -273,6 +278,28 @@ export class DemoRepo implements Repo {
   }
   async deleteCustomerInvoice(id: string) {
     this.s.customerInvoices = this.s.customerInvoices.filter((i) => i.id !== id || i.status !== "draft");
+  }
+  async listEstimates() {
+    return clone(this.s.estimates).sort((a, b) => b.number - a.number);
+  }
+  async getEstimate(id: string) {
+    return clone(this.s.estimates.find((e) => e.id === id) ?? null);
+  }
+  async createEstimate(input: NewEstimate) {
+    const number = this.s.estimates.reduce((m, e) => Math.max(m, e.number), 0) + 1;
+    const est: Estimate = {
+      ...input, id: uid(), number, status: "draft", sentAt: null, sentTo: null, viewedAt: null, acceptedAt: null,
+      acceptedByName: null, declinedAt: null, declineReason: null, createdAt: new Date().toISOString(),
+    };
+    this.s.estimates.push(est);
+    return clone(est);
+  }
+  async updateEstimate(id: string, patch: Partial<NewEstimate> & EstimateEvents) {
+    const e = this.s.estimates.find((x) => x.id === id);
+    if (e) Object.assign(e, patch);
+  }
+  async deleteEstimate(id: string) {
+    this.s.estimates = this.s.estimates.filter((e) => e.id !== id || e.status !== "draft");
   }
   async listChangeOrders() {
     return clone(this.s.changeOrders).sort((a, b) => b.number - a.number);

@@ -31,8 +31,7 @@ export function mergeIntoSov(jobSov: SovLine[], lines: CustomerLineItem[]): SovL
     const i = out.findIndex((s) => s.key === key);
     const line = { key, description: l.description, scheduledValueCents: scheduledValue(l) };
     if (i >= 0) out[i] = { ...out[i], ...line };
-    // A line added on an invoice after the contract was set up is a change order
-    else out.push({ ...line, changeOrder: jobSov.length > 0 });
+    else out.push(line);
   }
   return out;
 }
@@ -59,4 +58,9 @@ export function jobSchedule(job: Pick<Job, "id" | "scheduleOfValues">, invoices:
     changeOrder: (job.scheduleOfValues ?? []).find((s) => s.key === (l.key || lineKey(l)))?.changeOrder ?? l.changeOrder,
   }));
   return { lines, billed };
+}
+
+/** Add an approved change order's lines to the schedule of values (once). */
+export function withChangeOrder(lines: SovLine[], entries: SovLine[]): SovLine[] {
+  return [...lines, ...entries.filter((e) => !lines.some((l) => l.key === e.key))];
 }

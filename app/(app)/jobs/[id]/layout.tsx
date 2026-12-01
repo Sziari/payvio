@@ -9,10 +9,11 @@ import { JobSectionNav } from "./section-nav";
 export default async function JobLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { repo } = await requireContext();
-  const [job, customerInvoices, bills] = await Promise.all([repo.getJob(id), repo.listCustomerInvoices(), repo.listInvoices()]);
+  const [job, customerInvoices, bills, changeOrders] = await Promise.all([repo.getJob(id), repo.listCustomerInvoices(), repo.listInvoices(), repo.listChangeOrders()]);
   if (!job) notFound();
   const invoiceCount = customerInvoices.filter((i) => i.jobId === job.id && i.status !== "void").length;
   const billCount = bills.filter((b) => b.jobId === job.id).length;
+  const changeOrderCount = changeOrders.filter((c) => c.jobId === job.id && c.status !== "void").length;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[250px_minmax(0,1fr)]">
@@ -49,7 +50,7 @@ export default async function JobLayout({ children, params }: { children: React.
           )}
         </dl>
 
-        <JobSectionNav jobId={job.id} invoiceCount={invoiceCount} billCount={billCount} />
+        <JobSectionNav jobId={job.id} invoiceCount={invoiceCount} billCount={billCount} changeOrderCount={changeOrderCount} />
       </aside>
 
       <div className="min-w-0">{children}</div>

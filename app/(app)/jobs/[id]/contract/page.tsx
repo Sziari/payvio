@@ -6,19 +6,20 @@ import { contractSplit, jobSchedule, sovTotal } from "@/lib/schedule-of-values";
 import { contractStatus } from "@/lib/contract-status";
 import { todayISO } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, Td, Th, buttonVariants } from "@/components/ui";
+import { Card, CardHeader, EmptyState, PageHeader, Table, Td, Th, buttonVariants } from "@/components/ui";
 
 // The job's prime contract: projected income, where the money stands, and the schedule of values.
 // Paid / processing / unpaid come straight from this job's invoices, so they change as soon as an invoice does.
 export default async function PrimeContractPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { repo } = await requireContext();
-  const [job, invoices] = await Promise.all([repo.getJob(id), repo.listCustomerInvoices()]);
+  const [job, invoices, changeOrders] = await Promise.all([repo.getJob(id), repo.listCustomerInvoices(), repo.listChangeOrders()]);
   if (!job) notFound();
   const { lines, billed } = jobSchedule(job, invoices);
   const total = lines.length ? sovTotal(lines) : job.contractCents;
   const status = contractStatus(total, invoices.filter((i) => i.jobId === id), todayISO());
   const split = contractSplit(lines);
+  const pendingCents = changeOrders.filter((c) => c.jobId === id && c.status === "sent").reduce((t, c) => t + c.amountCents, 0);
   const completed = lines.reduce((t, l) => t + (billed[l.key] ?? 0), 0);
 
   const parts = [
@@ -75,17 +76,27 @@ export default async function PrimeContractPage({ params }: { params: Promise<{ 
               </tr>
             </thead>
             <tbody>
-              {lines.map((l) => (
-                <tr key={l.key}>
-                  <Td className="font-semibold">
-                    {l.description}
-                    {l.changeOrder && <Badge tone="accent" className="ml-2">Change order</Badge>}
-                  </Td>
-                  <Td className="tabular text-right">{formatMoney(l.scheduledValueCents)}</Td>
-                  <Td className="tabular text-right">{formatMoney(billed[l.key] ?? 0)}</Td>
-                  <Td className="tabular text-right">{formatMoney(l.scheduledValueCents - (billed[l.key] ?? 0))}</Td>
-                </tr>
-              ))}
+              {[false, true].map((co) => {
+                const group = lines.filter((l) => !!l.changeOrder === co);
+                if (!group.length) return null;
+                return [
+                  co && (
+                    <tr key="co-head">
+                      <Td colSpan={4} className="bg-surface-2/60 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                        Approved change orders
+                      </Td>
+                    </tr>
+                  ),
+                  ...group.map((l) => (
+                    <tr key={l.key}>
+                      <Td className="font-semibold">{l.description}</Td>
+                      <Td className="tabular text-right">{formatMoney(l.scheduledValueCents)}</Td>
+                      <Td className="tabular text-right">{formatMoney(billed[l.key] ?? 0)}</Td>
+                      <Td className="tabular text-right">{formatMoney(l.scheduledValueCents - (billed[l.key] ?? 0))}</Td>
+                    </tr>
+                  )),
+                ];
+              })}
               <tr className="font-bold">
                 <Td>Totals</Td>
                 <Td className="tabular text-right">{formatMoney(total)}</Td>
@@ -107,6 +118,15 @@ export default async function PrimeContractPage({ params }: { params: Promise<{ 
           <div>
             <dt className="text-sm text-muted">Approved change orders</dt>
             <dd className="tabular mt-0.5 text-lg font-semibold">{formatMoney(split.changeOrdersCents)}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted">Waiting for approval</dt>
+            <dd className="tabular mt-0.5 text-lg font-semibold">{formatMoney(pendingCents)}</dd>
+          </div>
+          <div className="self-end">
+            <Link href={`/jobs/${id}/change-orders`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Change orders
+            </Link>
           </div>
         </dl>
       </Card>

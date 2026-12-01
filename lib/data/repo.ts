@@ -1,5 +1,6 @@
 import type { Role } from "@/config/workflows";
 import type { CustomerInvoice } from "@/lib/customer-invoices";
+import type { ChangeOrder } from "@/lib/change-orders";
 import type {
   BankAccount,
   BankTransaction,
@@ -82,6 +83,12 @@ export interface Repo {
   createCustomerInvoice(input: NewCustomerInvoice): Promise<CustomerInvoice>;
   updateCustomerInvoice(id: string, patch: Partial<NewCustomerInvoice> & CustomerInvoiceEvents): Promise<void>;
   deleteCustomerInvoice(id: string): Promise<void>;
+  // Change orders (sent to the client for approval)
+  listChangeOrders(): Promise<ChangeOrder[]>;
+  getChangeOrder(id: string): Promise<ChangeOrder | null>;
+  createChangeOrder(input: NewChangeOrder): Promise<ChangeOrder>;
+  updateChangeOrder(id: string, patch: Partial<NewChangeOrder> & ChangeOrderEvents): Promise<void>;
+  deleteChangeOrder(id: string): Promise<void>;
   /** The forecast's expected payment for a sent invoice (created or updated). */
   upsertInvoicePayment(invoiceId: string, payment: Omit<NewPayment, "received">): Promise<void>;
   setInvoicePaymentReceived(invoiceId: string, received: boolean): Promise<void>;
@@ -104,6 +111,10 @@ export type NewCustomerInvoice = Pick<
   CustomerInvoice,
   "jobId" | "billToName" | "billToEmail" | "billToAddress" | "issueDate" | "dueDate" | "poNumber" | "lineItems" | "taxCents" | "retentionPercent" | "notes"
 > & { publicToken: string };
+export type NewChangeOrder = Pick<ChangeOrder, "jobId" | "title" | "description" | "lineItems" | "sovLines" | "amountCents" | "daysAdded"> & { publicToken: string };
+export type ChangeOrderEvents = Partial<
+  Pick<ChangeOrder, "status" | "sentAt" | "sentTo" | "viewedAt" | "approvedAt" | "approvedByName" | "declinedAt" | "declineReason">
+>;
 export type CustomerInvoiceEvents = Partial<
   Pick<CustomerInvoice, "status" | "sentAt" | "sentTo" | "viewedAt" | "paidAt" | "paidAmountCents" | "voidedAt">
 >;

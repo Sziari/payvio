@@ -13,7 +13,7 @@ export default async function EditJobPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <PageHeader title="Job details" description="Name, number, address, client, contract and schedule of values." />
-      <JobForm job={job} clients={clients} sov={lines} billed={billed} />
+      <JobForm job={job} clients={clients} sov={lines.filter((l) => !l.changeOrder)} billed={billed} />
     </>
   );
 }

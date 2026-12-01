@@ -14,9 +14,9 @@ export default async function EditSovPage({ params }: { params: Promise<{ id: st
     <>
       <PageHeader
         title="Edit schedule of values"
-        description="One line per piece of work you bill for. Tick Change order for extra work added after the contract was signed."
+        description="One line per piece of work you bill for. Change orders are added on the Change orders page."
       />
-      <SovForm jobId={id} lines={lines} billed={billed} />
+      <SovForm jobId={id} lines={lines.filter((l) => !l.changeOrder)} billed={billed} />
     </>
   );
 }

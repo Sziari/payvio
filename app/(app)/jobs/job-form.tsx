@@ -87,7 +87,7 @@ export function JobForm({
           {sovTotal.lines > 0 ? (
             <Field
               label="Contract amount"
-              hint="The total of the schedule of values below."
+              hint="The total of the schedule of values below. Approved change orders are added on top."
             >
               <p className="tabular flex h-11 items-center rounded-xl bg-surface-2 px-3.5 font-semibold">
                 {formatMoney(sovTotal.cents)}

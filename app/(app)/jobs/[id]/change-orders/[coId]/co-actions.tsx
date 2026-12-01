@@ -1,0 +1,167 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Ban, CheckCircle2, Mail, Pencil, Send, Trash2, XCircle } from "lucide-react";
+import { Button, Card, Field, Input, Notice, Textarea, buttonVariants } from "@/components/ui";
+import { CopyButton } from "@/components/copy-button";
+import type { ChangeOrderStatus } from "@/lib/change-orders";
+import {
+  deleteChangeOrderDraft,
+  markChangeOrderApproved,
+  markChangeOrderDeclined,
+  markChangeOrderSent,
+  sendChangeOrder,
+  voidChangeOrder,
+  type Result,
+} from "../actions";
+
+type Panel = "send" | "approve" | "decline" | null;
+
+export function ChangeOrderActions(p: {
+  id: string;
+  jobId: string;
+  status: ChangeOrderStatus;
+  label: string;
+  clientEmail: string;
+  companyName: string;
+  publicLink: string;
+  emailReady: boolean;
+  canManage: boolean;
+  openSend: boolean;
+}) {
+  const router = useRouter();
+  const [panel, setPanel] = useState<Panel>(p.openSend && p.status === "draft" ? "send" : null);
+  const [to, setTo] = useState(p.clientEmail);
+  const [message, setMessage] = useState("");
+  const [name, setName] = useState("");
+  const [reason, setReason] = useState("");
+  const [result, setResult] = useState<Result | null>(null);
+  const [pending, start] = useTransition();
+  const run = (fn: () => Promise<Result>, after?: () => void) =>
+    start(async () => {
+      const r = await fn();
+      setResult(r);
+      if (r.ok) {
+        setPanel(null);
+        after?.();
+        router.refresh();
+      }
+    });
+  const editable = p.status === "draft" || p.status === "declined";
+  const emailBody = encodeURIComponent(`Hi,\n\nPlease review and approve change order ${p.label} from ${p.companyName}:\n${p.publicLink}\n\nThank you!`);
+
+  return (
+    <div className="w-full sm:w-auto">
+      <div className="flex flex-wrap gap-2 sm:justify-end">
+        {editable && (
+          <Link href={`/jobs/${p.jobId}/change-orders/${p.id}/edit`} className={buttonVariants({ variant: "outline" })}>
+            <Pencil /> Edit
+          </Link>
+        )}
+        {p.status === "draft" && (
+          <Button variant="ghost" disabled={pending} onClick={() => run(() => deleteChangeOrderDraft(p.id), () => router.push(`/jobs/${p.jobId}/change-orders`))}>
+            <Trash2 /> Delete
+          </Button>
+        )}
+        {p.canManage && p.status === "sent" && (
+          <>
+            <Button variant="ghost" disabled={pending} onClick={() => run(() => voidChangeOrder(p.id))}>
+              <Ban /> Void
+            </Button>
+            <Button variant="outline" onClick={() => setPanel(panel === "decline" ? null : "decline")}>
+              <XCircle /> Declined
+            </Button>
+          </>
+        )}
+        {p.canManage && (p.status === "draft" || p.status === "sent") && (
+          <Button variant="outline" onClick={() => setPanel(panel === "approve" ? null : "approve")}>
+            <CheckCircle2 /> Mark approved
+          </Button>
+        )}
+        {p.canManage && (p.status === "draft" || p.status === "declined") && (
+          <Button variant="accent" onClick={() => setPanel(panel === "send" ? null : "send")}>
+            <Send /> Send to client
+          </Button>
+        )}
+        {p.status === "sent" && <CopyButton text={p.publicLink} label="Copy client link" />}
+      </div>
+
+      {result && !panel && (
+        <Notice tone={result.ok ? "success" : "danger"} className="mt-3">
+          {result.ok ? (result.message ?? "Done.") : result.error}
+        </Notice>
+      )}
+
+      {panel === "send" && (
+        <Card className="mt-4 p-5 text-left sm:w-[440px]">
+          <p className="font-semibold">Send {p.label} for approval</p>
+          {p.emailReady ? (
+            <div className="mt-3 space-y-3">
+              <Field label="To">
+                <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="client@email.com" />
+              </Field>
+              <Field label="Message (optional)">
+                <Textarea rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Hi, here's the change order we discussed on site." />
+              </Field>
+              <p className="text-xs text-muted">They get an email with a link to review it and approve with one click.</p>
+              <Button disabled={pending} onClick={() => run(() => sendChangeOrder(p.id, to, message))}>
+                <Mail /> {pending ? "Sending..." : "Send"}
+              </Button>
+            </div>
+          ) : (
+            <div className="mt-3 space-y-3 text-sm">
+              <p className="text-muted">Send the approval link from your own email. The client approves it online and you&apos;ll see it here.</p>
+              <ol className="list-decimal space-y-2 pl-5">
+                <li>
+                  Copy the link <span className="ml-1 inline-flex"><CopyButton text={p.publicLink} label="Copy link" /></span>
+                </li>
+                <li>
+                  Email it to the client.{" "}
+                  <a className="underline" href={`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(`Change order ${p.label} from ${p.companyName}`)}&body=${emailBody}`}>
+                    Open a ready-made email
+                  </a>
+                </li>
+                <li>Then confirm here:</li>
+              </ol>
+              <Field label="Sent to">
+                <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="client@email.com" />
+              </Field>
+              <Button disabled={pending} onClick={() => run(() => markChangeOrderSent(p.id, to))}>
+                I&apos;ve sent it
+              </Button>
+            </div>
+          )}
+          {result && !result.ok && <Notice tone="danger" className="mt-3">{result.error}</Notice>}
+        </Card>
+      )}
+
+      {panel === "approve" && (
+        <Card className="mt-4 space-y-3 p-5 text-left sm:w-[440px]">
+          <p className="font-semibold">The client approved {p.label}</p>
+          <p className="text-sm text-muted">Use this if they approved on paper, by email or in person. It&apos;s added to the prime contract right away.</p>
+          <Field label="Approved by">
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Client's name" />
+          </Field>
+          <Button disabled={pending || !name.trim()} onClick={() => run(() => markChangeOrderApproved(p.id, name))}>
+            <CheckCircle2 /> Mark approved
+          </Button>
+          {result && !result.ok && <Notice tone="danger">{result.error}</Notice>}
+        </Card>
+      )}
+
+      {panel === "decline" && (
+        <Card className="mt-4 space-y-3 p-5 text-left sm:w-[440px]">
+          <p className="font-semibold">The client declined {p.label}</p>
+          <Field label="Reason (optional)">
+            <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          <Button variant="danger" disabled={pending} onClick={() => run(() => markChangeOrderDeclined(p.id, reason))}>
+            Mark declined
+          </Button>
+        </Card>
+      )}
+    </div>
+  );
+}

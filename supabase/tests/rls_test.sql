@@ -114,6 +114,24 @@ do $$ begin
   if (select name from public.clients limit 1) <> 'Summit GC' then raise exception 'FAIL: Bob changed Alice''s client'; end if;
 end $$;
 
+-- Change orders: private per company; sent ones can't be deleted
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.change_orders (company_id, job_id, number, status, title, public_token)
+  select :'a_id', id, 1, 'sent', 'Add bollards', 'tok_cccccccccccccccccccccccc' from public.jobs where name = 'Dixon' limit 1;
+delete from public.change_orders where number = 1;
+do $$ begin
+  if (select count(*) from public.change_orders) <> 1 then raise exception 'FAIL: sent change order was deleted'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+update public.change_orders set status = 'approved';
+do $$ begin
+  if (select count(*) from public.change_orders) <> 0 then raise exception 'FAIL: Bob sees Alice''s change orders'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  if (select status from public.change_orders limit 1) <> 'sent' then raise exception 'FAIL: Bob changed Alice''s change order'; end if;
+end $$;
+
 -- Secrets table is never readable by signed-in users (no table permission at all)
 do $$ begin
   begin

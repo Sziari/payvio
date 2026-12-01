@@ -33,3 +33,12 @@ describe("database column mapping", () => {
     expect(() => toColumns(company)).not.toThrow();
   });
 });
+
+it("knows every change order field", async () => {
+  const { toColumns } = await import("@/lib/data/supabase");
+  const co: Required<import("@/lib/data/repo").NewChangeOrder & import("@/lib/data/repo").ChangeOrderEvents> = {
+    jobId: "j", title: "t", description: null, lineItems: [], sovLines: [], amountCents: 0, daysAdded: null, publicToken: "x",
+    status: "draft", sentAt: null, sentTo: null, viewedAt: null, approvedAt: null, approvedByName: null, declinedAt: null, declineReason: null,
+  };
+  expect(() => toColumns(co)).not.toThrow();
+});

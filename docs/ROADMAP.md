@@ -16,6 +16,9 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 - ✅ Billing: create and send customer invoices (retention, PDF, client view link, sent/viewed/paid timeline); sent invoices feed the cash forecast
 - ✅ Job workspace: job details on the left, Overview / Supplier bills (money out) / Customer invoices (money in) / Job details
 - ✅ Clients: pick a client when adding a job, or add a new one (name, email, type, extra emails, address, phone); new invoices fill in from the client
+- ✅ Progress billing invoices (schedule of values), PDF and client page in the owner's sample layout
+- ✅ Schedule of values on each job; Prime contract page (projected income, paid / processing / unpaid, work completed)
+- ✅ Client change orders: line items with markup, send for online approval, approved ones join the prime contract
 - ✅ Settings: Profile, Business details with live invoice preview, company logo on invoices, invoice defaults (memo, payment terms, retention)
 - ✅ "Get started" checklist for new customers
 - ✅ Home page, sign-in / create account page, Privacy Policy, Terms of Service
@@ -51,7 +54,7 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 
 ## Later: Grow
 
-- ⬜ Estimates and change orders, with their settings: default markup, terms and conditions, AI assistant rules, default attachments
+- ⬜ Estimates, plus change order extras: PDF download, terms and conditions, AI-drafted line items, attachments (plans, photos)
 
 - ⬜ **Procore integration**
   - Connect a subcontractor's Procore login (OAuth); start as a private app, no Marketplace listing needed for the pilot

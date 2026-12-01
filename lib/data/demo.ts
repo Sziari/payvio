@@ -4,6 +4,8 @@ import type {
   CompanyPatch,
   CustomerInvoiceEvents,
   NewCustomerInvoice,
+  NewChangeOrder,
+  ChangeOrderEvents,
   NewInvoice,
   NewClient,
   NewJob,
@@ -12,6 +14,7 @@ import type {
   Repo,
 } from "@/lib/data/repo";
 import type { CustomerInvoice } from "@/lib/customer-invoices";
+import type { ChangeOrder } from "@/lib/change-orders";
 import { addDays, todayISO } from "@/lib/dates";
 import type {
   BankAccount,
@@ -44,6 +47,7 @@ export type DemoStore = {
   transactions: (BankTransaction & { plaidTransactionId: string })[];
   files: Map<string, { bytes: Uint8Array; mime: string }>;
   customerInvoices: CustomerInvoice[];
+  changeOrders: ChangeOrder[];
   profile: { fullName: string | null; phone: string | null };
 };
 
@@ -89,6 +93,7 @@ function createStore(): DemoStore {
     transactions: [],
     files: new Map(),
     customerInvoices: sampleCustomerInvoices(),
+    changeOrders: [],
     profile: { fullName: null, phone: null },
   };
 }
@@ -268,6 +273,28 @@ export class DemoRepo implements Repo {
   }
   async deleteCustomerInvoice(id: string) {
     this.s.customerInvoices = this.s.customerInvoices.filter((i) => i.id !== id || i.status !== "draft");
+  }
+  async listChangeOrders() {
+    return clone(this.s.changeOrders).sort((a, b) => b.number - a.number);
+  }
+  async getChangeOrder(id: string) {
+    return clone(this.s.changeOrders.find((c) => c.id === id) ?? null);
+  }
+  async createChangeOrder(input: NewChangeOrder) {
+    const number = this.s.changeOrders.reduce((m, c) => Math.max(m, c.number), 0) + 1;
+    const co: ChangeOrder = {
+      ...input, id: uid(), number, status: "draft", sentAt: null, sentTo: null, viewedAt: null, approvedAt: null,
+      approvedByName: null, declinedAt: null, declineReason: null, createdAt: new Date().toISOString(),
+    };
+    this.s.changeOrders.push(co);
+    return clone(co);
+  }
+  async updateChangeOrder(id: string, patch: Partial<NewChangeOrder> & ChangeOrderEvents) {
+    const co = this.s.changeOrders.find((c) => c.id === id);
+    if (co) Object.assign(co, patch);
+  }
+  async deleteChangeOrder(id: string) {
+    this.s.changeOrders = this.s.changeOrders.filter((c) => c.id !== id || c.status !== "draft");
   }
   async upsertInvoicePayment(invoiceId: string, payment: Omit<NewPayment, "received">) {
     const p = this.s.payments.find((x) => x.customerInvoiceId === invoiceId);

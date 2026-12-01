@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractSplit, jobSchedule, mergeIntoSov, startingLines, type SovLine } from "@/lib/schedule-of-values";
+import { contractSplit, jobSchedule, mergeIntoSov, startingLines, withChangeOrder, type SovLine } from "@/lib/schedule-of-values";
 import { contractStatus } from "@/lib/contract-status";
 
 const sov: SovLine[] = [
@@ -15,10 +15,14 @@ describe("schedule of values", () => {
     const latest = [{ key: "a", description: "Mobilization", scheduledValueCents: 1_000_000, amountCents: 1_000_000 }];
     expect(startingLines(sov, latest).map((l) => l.key)).toEqual(["a", "b"]);
   });
-  it("a line added on an invoice joins the schedule as a change order", () => {
+  it("a line added on an invoice joins the schedule; approved change orders are counted separately", () => {
     const merged = mergeIntoSov(sov, [{ key: "c", description: "Extra striping", scheduledValueCents: 150_000, amountCents: 0 }]);
-    expect(merged.at(-1)).toMatchObject({ key: "c", changeOrder: true });
-    expect(contractSplit(merged)).toEqual({ originalCents: 3_800_000, changeOrdersCents: 150_000 });
+    expect(merged.at(-1)).toEqual({ key: "c", description: "Extra striping", scheduledValueCents: 150_000 });
+    const entries = [{ key: "co-1", description: "CO-1: Add bollards", scheduledValueCents: 250_000, changeOrder: true }];
+    const withCo = withChangeOrder(merged, entries);
+    expect(withCo.at(-1)).toMatchObject({ description: "CO-1: Add bollards", changeOrder: true });
+    expect(contractSplit(withCo)).toEqual({ originalCents: 3_950_000, changeOrdersCents: 250_000 });
+    expect(withChangeOrder(withCo, entries)).toHaveLength(withCo.length);
   });
   it("shows what's been billed per line (sent and paid only)", () => {
     const inv = (status: "draft" | "sent" | "paid", amount: number, number: number) => ({
@@ -45,5 +49,20 @@ describe("contract status", () => {
       "2026-12-01",
     );
     expect(s).toEqual({ totalCents: 3_800_000, paidCents: 1_000_000, processingCents: 500_000, unpaidCents: 300_000, balanceCents: 2_000_000 });
+  });
+});
+
+describe("change order pricing", async () => {
+  const { changeOrderTotals, changeOrderSovEntries } = await import("@/lib/change-orders");
+  it("cost x qty plus markup; margin is profit as % of the total", () => {
+    const t = changeOrderTotals([
+      { description: "Bollards", unitCostCents: 40_000, quantity: 4, unit: "ea", markupPercent: 25 },
+      { description: "Labor", unitCostCents: 9_500, quantity: 8, unit: "hr", markupPercent: 25 },
+    ]);
+    expect(t).toEqual({ costCents: 236_000, totalCents: 295_000, marginPercent: 20 });
+  });
+  it("approval adds its prime contract lines to the schedule of values", () => {
+    const e = changeOrderSovEntries({ id: "x", number: 2, title: "Bollards", amountCents: 295_000, sovLines: [] });
+    expect(e).toEqual([{ key: "co-x-1", description: "CO-2: Bollards", scheduledValueCents: 295_000, changeOrder: true }]);
   });
 });

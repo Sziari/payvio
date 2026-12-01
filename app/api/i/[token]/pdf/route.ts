@@ -7,7 +7,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   const { token } = await params;
   const found = await invoiceByToken(token);
   if (!found) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
-  const pdf = await renderCustomerInvoicePdf(found.invoice, found.company, found.job);
+  const pdf = await renderCustomerInvoicePdf(found.invoice, found.company, found.job, found.previous);
   const name = `${found.company.name.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "Invoice"}-Invoice-${found.invoice.number}.pdf`;
   return new NextResponse(new Uint8Array(pdf), {
     headers: {

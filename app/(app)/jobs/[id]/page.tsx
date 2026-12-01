@@ -66,7 +66,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         ))}
       </div>
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-5">
+      <div className="mb-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader title="Cost by type vs budget" />
           <Table>

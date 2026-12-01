@@ -15,8 +15,8 @@ export default async function JobLayout({ children, params }: { children: React.
   const billCount = bills.filter((b) => b.jobId === job.id).length;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[250px_minmax(0,1fr)]">
-      <aside className="lg:sticky lg:top-8 lg:self-start">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[250px_minmax(0,1fr)]">
+      <aside className="min-w-0 lg:sticky lg:top-8 lg:self-start">
         <Link href="/jobs" className="text-sm text-muted hover:text-text">
           Jobs /
         </Link>

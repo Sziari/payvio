@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/data/context";
 import { addDays, todayISO } from "@/lib/dates";
-import { invoiceLabel } from "@/lib/customer-invoices";
+import { billedByLine, earlierInvoices, invoiceLabel, scheduledValue } from "@/lib/customer-invoices";
+import { centsToInput } from "@/lib/money";
 import { PageHeader } from "@/components/ui";
 import { InvoiceEditor } from "../invoice-editor";
 
@@ -16,6 +17,12 @@ export default async function NewInvoicePage({ params }: { params: Promise<{ id:
   const client = clients.find((c) => c.id === job.clientId);
   const today = todayISO();
   const nextNumber = all.reduce((m, i) => Math.max(m, i.number), 0) + 1;
+  // Progress billing: start from this job's latest schedule of values, with nothing billed this period yet
+  const previous = billedByLine(earlierInvoices({ id: "", jobId: id, number: nextNumber }, all));
+  const latest = all.filter((i) => i.jobId === id && i.status !== "void").sort((a, b) => b.number - a.number)[0];
+  const lines = latest
+    ? latest.lineItems.map((l) => ({ key: l.key ?? "", description: l.description, scheduledValue: centsToInput(scheduledValue(l)), amount: "" }))
+    : [{ key: crypto.randomUUID().slice(0, 18), description: "", scheduledValue: "", amount: "" }];
 
   return (
     <>
@@ -24,6 +31,7 @@ export default async function NewInvoicePage({ params }: { params: Promise<{ id:
         jobId={id}
         invoiceId={null}
         numberLabel={invoiceLabel(nextNumber)}
+        previous={previous}
         initial={{
           billToName: last?.billToName ?? client?.name ?? job.customer ?? "",
           billToEmail: last?.billToEmail ?? client?.email ?? "",
@@ -38,7 +46,7 @@ export default async function NewInvoicePage({ params }: { params: Promise<{ id:
               ? String(company.defaultRetentionPercent)
               : "",
           notes: last?.notes ?? company.defaultInvoiceMemo ?? "",
-          lines: [{ description: "", quantity: "1", unitPrice: "" }],
+          lines,
         }}
       />
     </>

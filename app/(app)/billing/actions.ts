@@ -9,7 +9,16 @@ import { addDays, isValidISODate, todayISO } from "@/lib/dates";
 import { appUrl } from "@/lib/env";
 import { formatDate } from "@/lib/dates";
 import { formatMoney, toCents } from "@/lib/money";
-import { invoiceLabel, invoiceTotals, isValidEmail, lineAmount, type CustomerInvoice } from "@/lib/customer-invoices";
+import {
+  billedByLine,
+  earlierInvoices,
+  invoiceLabel,
+  invoiceTotals,
+  isValidEmail,
+  lineKey,
+  type CustomerInvoice,
+  type CustomerLineItem,
+} from "@/lib/customer-invoices";
 import { emailSendingConfigured, escapeHtml, sendEmail } from "@/lib/email/send";
 import { renderCustomerInvoicePdf } from "@/lib/invoices/customer-pdf";
 
@@ -26,7 +35,7 @@ const Form = z.object({
   retentionPercent: z.string().max(10),
   notes: z.string().max(2000),
   lines: z
-    .array(z.object({ description: z.string().max(500), quantity: z.string().max(20), unitPrice: z.string().max(20) }))
+    .array(z.object({ key: z.string().max(60), description: z.string().max(500), scheduledValue: z.string().max(20), amount: z.string().max(20) }))
     .max(200),
 });
 export type CustomerInvoiceForm = z.infer<typeof Form>;
@@ -41,7 +50,7 @@ function refresh(jobId: string | null, id?: string) {
   if (jobId && id) revalidatePath(`/jobs/${jobId}/invoices/${id}`);
 }
 
-function parse(data: CustomerInvoiceForm): Omit<CustomerInvoice, "id" | "number" | "status" | "publicToken" | "sentAt" | "sentTo" | "viewedAt" | "paidAt" | "paidAmountCents" | "voidedAt" | "createdAt" | "jobId"> | string {
+function parse(data: CustomerInvoiceForm, previous: Record<string, number>): Omit<CustomerInvoice, "id" | "number" | "status" | "publicToken" | "sentAt" | "sentTo" | "viewedAt" | "paidAt" | "paidAmountCents" | "voidedAt" | "createdAt" | "jobId"> | string {
   const p = Form.safeParse(data);
   if (!p.success) return "Some fields aren't valid.";
   const d = p.data;
@@ -49,17 +58,28 @@ function parse(data: CustomerInvoiceForm): Omit<CustomerInvoice, "id" | "number"
   if (d.billToEmail.trim() && !isValidEmail(d.billToEmail)) return "The client email doesn't look right.";
   if (!isValidISODate(d.issueDate)) return "Pick the invoice date.";
   if (d.dueDate && !isValidISODate(d.dueDate)) return "Pick a valid due date.";
-  const lineItems = [];
+  const lineItems: CustomerLineItem[] = [];
   for (const l of d.lines) {
-    if (!l.description.trim() && !l.unitPrice.trim()) continue;
-    const quantity = l.quantity.trim() === "" ? 1 : Number(l.quantity);
-    const unit = toCents(l.unitPrice);
-    if (!l.description.trim()) return "Every line needs a description.";
-    if (!Number.isFinite(quantity) || quantity <= 0) return `Check the quantity on "${l.description}".`;
-    if (unit === null) return `Add a price for "${l.description}".`;
-    lineItems.push({ description: l.description.trim(), quantity, unitPriceCents: unit, amountCents: lineAmount(quantity, unit) });
+    const description = l.description.trim();
+    if (!description && !l.scheduledValue.trim() && !l.amount.trim()) continue;
+    if (!description) return "Every line needs a description.";
+    const scheduled = toCents(l.scheduledValue);
+    if (scheduled === null || scheduled < 0) return `Add the scheduled value for "${description}".`;
+    const amount = l.amount.trim() === "" ? 0 : toCents(l.amount);
+    if (amount === null) return `Check the amount for this period on "${description}".`;
+    // Older lines have no key and match earlier invoices by description
+    const key = !l.key ? undefined : /^[\w-]{1,60}$/.test(l.key) ? l.key : randomBytes(8).toString("hex");
+    const before = previous[lineKey({ key, description })] ?? 0;
+    if (before + amount > scheduled)
+      return `"${description}" would be billed past its scheduled value. ${formatMoney(Math.max(scheduled - before, 0))} is left to bill on it.`;
+    if (before + amount < 0) return `"${description}" can't go below zero billed to date.`;
+    lineItems.push({ key, description, scheduledValueCents: scheduled, amountCents: amount });
   }
-  if (lineItems.length === 0) return "Add at least one line.";
+  if (lineItems.length === 0) return "Add at least one line to the schedule of values.";
+  const kept = new Set(lineItems.map(lineKey));
+  const dropped = Object.entries(previous).find(([k, cents]) => cents !== 0 && !kept.has(k));
+  if (dropped) return "A line that was billed on an earlier invoice was removed. Keep it, with nothing billed this period.";
+  if (!lineItems.some((l) => l.amountCents !== 0)) return "Enter what was completed this period on at least one line.";
   const retention = d.retentionPercent.trim() === "" ? 0 : Number(d.retentionPercent);
   if (!Number.isFinite(retention) || retention < 0 || retention > 50) return "Retention should be between 0 and 50%.";
   return {
@@ -81,11 +101,14 @@ export async function saveCustomerInvoice(id: string | null, jobId: string, data
   const { repo } = await requireContext();
   const job = await repo.getJob(jobId);
   if (!job) return { ok: false, error: "Job not found." };
-  const fields = parse(data);
+  const all = await repo.listCustomerInvoices();
+  const existing = id ? all.find((i) => i.id === id) : undefined;
+  if (id && !existing) return { ok: false, error: "Invoice not found." };
+  // Previously billed: earlier sent/paid invoices on this job (a new invoice comes after all of them)
+  const earlier = earlierInvoices(existing ?? { id: "", jobId, number: Number.MAX_SAFE_INTEGER }, all);
+  const fields = parse(data, billedByLine(earlier));
   if (typeof fields === "string") return { ok: false, error: fields };
-  if (id) {
-    const existing = await repo.getCustomerInvoice(id);
-    if (!existing) return { ok: false, error: "Invoice not found." };
+  if (id && existing) {
     if (existing.status !== "draft") return { ok: false, error: "Sent invoices can't be edited. Void it and make a copy instead." };
     await repo.updateCustomerInvoice(id, { ...fields, jobId });
     refresh(jobId, id);
@@ -128,7 +151,8 @@ export async function sendCustomerInvoice(id: string, to: string, message: strin
   const job = inv.jobId ? await repo.getJob(inv.jobId) : null;
   const t = invoiceTotals(inv);
   const link = `${appUrl()}/i/${inv.publicToken}`;
-  const pdf = await renderCustomerInvoicePdf(inv, company, job);
+  const previous = billedByLine(earlierInvoices(inv, await repo.listCustomerInvoices()));
+  const pdf = await renderCustomerInvoicePdf(inv, company, job, previous);
   const due = inv.dueDate ? `due ${formatDate(inv.dueDate)}` : "due on receipt";
   const note = message.trim().slice(0, 2000);
 
@@ -213,7 +237,8 @@ export async function duplicateInvoice(id: string): Promise<Result> {
     issueDate: today,
     dueDate: inv.dueDate ? addDays(today, 30) : null,
     poNumber: inv.poNumber,
-    lineItems: inv.lineItems,
+    // A copy of a void invoice re-bills the same work; any other copy starts with nothing billed this period
+    lineItems: inv.status === "void" ? inv.lineItems : inv.lineItems.map((l) => ({ ...l, amountCents: 0 })),
     taxCents: inv.taxCents,
     retentionPercent: inv.retentionPercent,
     notes: inv.notes,

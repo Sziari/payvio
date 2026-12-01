@@ -48,11 +48,12 @@ export function monthKey(iso: string): string {
   return iso.slice(0, 7); // YYYY-MM
 }
 
-export function formatDate(iso: string | null | undefined): string {
+/** "Apr 6, 2026", or "04/06/2026" with style "numeric" (invoices). */
+export function formatDate(iso: string | null | undefined, style: "short" | "numeric" = "short"): string {
   if (!iso) return "-";
   return parseISODate(iso).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
+    month: style === "numeric" ? "2-digit" : "short",
+    day: style === "numeric" ? "2-digit" : "numeric",
     year: "numeric",
     timeZone: "UTC",
   });

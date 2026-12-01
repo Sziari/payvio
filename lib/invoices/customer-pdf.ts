@@ -1,16 +1,18 @@
 import "server-only";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { invoiceLabel, invoiceTotals, type CustomerInvoice } from "@/lib/customer-invoices";
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { invoiceLabel, invoiceSummary, progressTable, type CustomerInvoice } from "@/lib/customer-invoices";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { readLogo } from "@/lib/company-logo";
 import type { Company, Job } from "@/lib/types";
+import { businessLines } from "@/lib/invoices/business-lines";
+
+export { businessLines };
 
 // A clean, printable invoice PDF a GC's AP department can file.
 
 const INK = rgb(0.1, 0.13, 0.18);
 const MUTED = rgb(0.42, 0.45, 0.5);
-const LINE = rgb(0.88, 0.88, 0.86);
 
 /** Standard PDF fonts only cover basic Latin characters; swap anything else so text never breaks the PDF. */
 function clean(s: string | null | undefined): string {
@@ -38,144 +40,176 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
   return out;
 }
 
-/** Address, phone, email (if shown on documents) and license, one per line. */
-export function businessLines(c: Company): string[] {
-  const street = [c.address, c.address2].filter(Boolean).join(", ");
-  const city = [c.city, [c.state, c.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-  return [street, city, c.phone, c.showEmailOnDocuments ? c.email : null, c.licenseNumber ? `License ${c.licenseNumber}` : null].filter(
-    Boolean,
-  ) as string[];
-}
+const dash = (cents: number) => (cents ? formatMoney(cents) : "-");
 
-export async function renderCustomerInvoicePdf(inv: CustomerInvoice, company: Company, job: Job | null): Promise<Uint8Array> {
+/**
+ * Progress-billing invoice, landscape letter: header with logo, bill-to / project / dates,
+ * schedule of values (scheduled, previous, this period, to date, %, balance), memo and totals.
+ */
+export async function renderCustomerInvoicePdf(
+  inv: CustomerInvoice,
+  company: Company,
+  job: Job | null,
+  previous: Record<string, number> = {},
+): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${clean(company.name)} invoice ${invoiceLabel(inv.number)}`);
   pdf.setAuthor(clean(company.name));
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const W = 612;
-  const H = 792;
-  const M = 48;
-  let page: PDFPage = pdf.addPage([W, H]);
+  const W = 792;
+  const H = 612;
+  const M = 40;
+  const pages: PDFPage[] = [];
+  const newPage = () => {
+    const p = pdf.addPage([W, H]);
+    pages.push(p);
+    return p;
+  };
+  let page = newPage();
   let y = H - M;
 
-  const text = (s: string, x: number, yy: number, opts: { size?: number; f?: PDFFont; color?: typeof INK } = {}) =>
-    page.drawText(clean(s), { x, y: yy, size: opts.size ?? 10, font: opts.f ?? font, color: opts.color ?? INK });
-  const right = (s: string, xRight: number, yy: number, opts: { size?: number; f?: PDFFont; color?: typeof INK } = {}) => {
-    const f = opts.f ?? font;
-    const size = opts.size ?? 10;
-    text(s, xRight - f.widthOfTextAtSize(clean(s), size), yy, opts);
+  type Opts = { size?: number; f?: PDFFont; color?: typeof INK };
+  const text = (s: string, x: number, yy: number, o: Opts = {}) =>
+    page.drawText(clean(s), { x, y: yy, size: o.size ?? 9, font: o.f ?? font, color: o.color ?? INK });
+  const right = (s: string, xRight: number, yy: number, o: Opts = {}) => {
+    const f = o.f ?? font;
+    text(s, xRight - f.widthOfTextAtSize(clean(s), o.size ?? 9), yy, o);
   };
-  const hr = (yy: number) => page.drawLine({ start: { x: M, y: yy }, end: { x: W - M, y: yy }, thickness: 0.75, color: LINE });
+  const rule = (yy: number, thickness: number) =>
+    page.drawLine({ start: { x: M, y: yy }, end: { x: W - M, y: yy }, thickness, color: INK });
 
-  // Header: logo + company on the left, INVOICE on the right
-  right("INVOICE", W - M, y, { size: 22, f: bold });
+  // Header: "Invoice #N", company details; logo on the right
   const logo = await readLogo(company.logoPath);
   if (logo) {
     try {
       const img = logo.mime === "image/png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes);
-      const scale = Math.min(170 / img.width, 56 / img.height, 1);
-      const w = img.width * scale;
-      const h = img.height * scale;
-      page.drawImage(img, { x: M, y: y + 14 - h, width: w, height: h });
-      y -= h + 4;
+      const scale = Math.min(150 / img.width, 80 / img.height, 1);
+      page.drawImage(img, { x: W - M - img.width * scale, y: H - M - img.height * scale + 6, width: img.width * scale, height: img.height * scale });
     } catch {
-      // An unreadable image shouldn't stop the invoice; fall back to the name only
+      // An unreadable image shouldn't stop the invoice
     }
   }
-  text(company.name, M, y, { size: logo ? 12 : 16, f: bold });
-  y -= 16;
+  text(`Invoice ${invoiceLabel(inv.number)}`, M, y - 18, { size: 22, f: bold });
+  y -= 38;
+  text(company.name, M, y, { size: 9.5, f: bold });
+  y -= 12.5;
   for (const l of businessLines(company)) {
-    text(l, M, y, { color: MUTED });
-    y -= 13;
+    text(l, M, y, { size: 9 });
+    y -= 12;
   }
-  let ry = H - M - 22;
-  for (const [k, v] of [
-    ["Invoice", invoiceLabel(inv.number)],
-    ["Date", formatDate(inv.issueDate)],
-    ["Due", inv.dueDate ? formatDate(inv.dueDate) : "On receipt"],
-    ...(inv.poNumber ? [["PO / Contract", inv.poNumber]] : []),
-  ]) {
-    right(`${k}:  ${v}`, W - M, ry, { color: k === "Due" ? INK : MUTED, f: k === "Due" ? bold : font });
-    ry -= 13;
-  }
-  y = Math.min(y, ry) - 18;
-  hr(y);
-  y -= 22;
-
-  // Bill to + job
-  text("BILL TO", M, y, { size: 8, f: bold, color: MUTED });
-  text("JOB", W / 2, y, { size: 8, f: bold, color: MUTED });
-  y -= 14;
-  const billLines = [inv.billToName, ...(inv.billToAddress ?? "").split("\n"), inv.billToEmail].filter(Boolean) as string[];
-  const jobLines = job ? [job.name, job.jobNumber ? `Job #${job.jobNumber}` : null, job.address, job.city].filter(Boolean) as string[] : ["-"];
-  for (let i = 0; i < Math.max(billLines.length, jobLines.length); i++) {
-    if (billLines[i]) text(billLines[i], M, y, { f: i === 0 ? bold : font });
-    if (jobLines[i]) text(jobLines[i], W / 2, y, { f: i === 0 ? bold : font });
-    y -= 13;
-  }
+  y = Math.min(y, H - M - 95) - 8;
+  rule(y, 1.5);
   y -= 16;
 
-  // Line items
-  const cols = { desc: M + 6, qty: 360, unit: 460, amt: W - M - 6 };
+  // Invoice to | Project | Due | Issued
+  const colX = [M + 6, M + 300, M + 545, M + 630];
+  const heads = ["Invoice to", "Project", "Due", "Issued"];
+  heads.forEach((h, i) => text(h, colX[i], y, { size: 8, f: bold }));
+  y -= 17;
+  text(inv.billToName ?? "", colX[0], y, { size: 12.5, f: bold });
+  text(job?.name ?? "-", colX[1], y, { size: 12.5, f: bold });
+  text(inv.dueDate ? formatDate(inv.dueDate, "numeric") : "On receipt", colX[2], y, { size: 12.5, f: bold });
+  text(formatDate(inv.issueDate, "numeric"), colX[3], y, { size: 12.5, f: bold });
+  const billLines = [...(inv.billToAddress ?? "").split("\n"), inv.poNumber ? `PO / Contract ${inv.poNumber}` : null].filter(Boolean) as string[];
+  const jobLines = job ? ([[job.address, job.city].filter(Boolean).join(", "), job.jobNumber ? `Job #${job.jobNumber}` : null].filter(Boolean) as string[]) : [];
+  let ly = y - 13;
+  for (let i = 0; i < Math.max(billLines.length, jobLines.length); i++) {
+    if (billLines[i]) text(billLines[i], colX[0], ly, { size: 8 });
+    if (jobLines[i]) text(jobLines[i], colX[1], ly, { size: 8 });
+    ly -= 11.5;
+  }
+  y = ly - 6;
+  rule(y, 1.5);
+  y -= 30;
+
+  // Schedule of values
+  const progress = progressTable(inv, previous);
+  const R = [M + 300, M + 392, M + 500, M + 594, M + 628, W - M - 6]; // right edges of the number columns
   const tableHeader = () => {
-    page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: 20, color: rgb(0.96, 0.96, 0.95) });
-    text("DESCRIPTION", cols.desc, y, { size: 8, f: bold, color: MUTED });
-    right("QTY", cols.qty, y, { size: 8, f: bold, color: MUTED });
-    right("UNIT PRICE", cols.unit, y, { size: 8, f: bold, color: MUTED });
-    right("AMOUNT", cols.amt, y, { size: 8, f: bold, color: MUTED });
-    y -= 24;
+    text("Description", M + 2, y, { size: 8, f: bold });
+    ["Scheduled value", "Prev. completed", "Completed this period", "Completed to date", "%", "Balance to finish"].forEach((h, i) =>
+      right(h, R[i], y, { size: 8, f: bold }),
+    );
+    y -= 10;
+    rule(y, 1);
+    y -= 15;
   };
   tableHeader();
-  for (const l of inv.lineItems) {
-    const lines = wrap(l.description, font, 10, 270);
-    if (y - lines.length * 13 < 150) {
-      page = pdf.addPage([W, H]);
-      y = H - M;
+  const row = (cells: string[], desc: string, o: { boldThis?: boolean; f?: PDFFont } = {}) => {
+    const lines = wrap(desc, o.f ?? font, 8.5, 220);
+    lines.forEach((ln, i) => text(ln, M + 2, y - i * 11, { size: 8.5, f: o.f }));
+    cells.forEach((c, i) => right(c, R[i], y, { size: 8.5, f: i === 2 && o.boldThis ? bold : o.f }));
+    y -= (lines.length - 1) * 11 + 9;
+  };
+  for (const r of progress.rows) {
+    if (y < 150) {
+      page = newPage();
+      y = H - M - 10;
       tableHeader();
     }
-    lines.forEach((ln, i) => text(ln, cols.desc, y - i * 13));
-    right(String(l.quantity), cols.qty, y);
-    right(formatMoney(l.unitPriceCents), cols.unit, y);
-    right(formatMoney(l.amountCents), cols.amt, y);
-    y -= lines.length * 13 + 8;
-    hr(y + 4);
-    y -= 6;
+    row([formatMoney(r.scheduledCents), dash(r.previousCents), dash(r.thisPeriodCents), dash(r.toDateCents), `${r.percent}%`, formatMoney(r.balanceCents)], r.description, { boldThis: true });
+    rule(y, 0.6);
+    y -= 14;
   }
-
-  // Totals
-  const t = invoiceTotals(inv);
-  y -= 8;
-  const totalRows: [string, string, boolean][] = [
-    ["Subtotal", formatMoney(t.subtotalCents), false],
-    ...(t.taxCents ? ([["Tax", formatMoney(t.taxCents), false]] as [string, string, boolean][]) : []),
-    ...(t.retentionCents
-      ? ([
-          ["Invoice total", formatMoney(t.totalCents), false],
-          [`Less retention (${inv.retentionPercent}%)`, `-${formatMoney(t.retentionCents)}`, false],
-        ] as [string, string, boolean][])
-      : []),
-  ];
-  for (const [k, v] of totalRows) {
-    right(k, cols.unit, y, { color: MUTED });
-    right(v, cols.amt, y);
-    y -= 15;
-  }
-  y -= 14; // room between the last total line and the Amount due bar
-  page.drawRectangle({ x: 330, y: y - 8, width: W - M - 330, height: 26, color: rgb(0.12, 0.16, 0.23) });
-  text("AMOUNT DUE", 340, y, { size: 10, f: bold, color: rgb(1, 1, 1) });
-  right(formatMoney(t.amountDueCents), cols.amt, y, { size: 12, f: bold, color: rgb(1, 1, 1) });
+  page.drawLine({ start: { x: M, y: y + 12 }, end: { x: W - M, y: y + 12 }, thickness: 2, color: INK });
+  y -= 4;
+  const t = progress.totals;
+  row([formatMoney(t.scheduledCents), dash(t.previousCents), dash(t.thisPeriodCents), dash(t.toDateCents), `${t.percent}%`, formatMoney(t.balanceCents)], "Contract totals", { f: bold, boldThis: true });
   y -= 40;
 
+  // Memo (left) and totals (right)
+  const summary = invoiceSummary(inv, progress);
+  const needed = summary.length * 18 + 40;
+  if (y - needed < M) {
+    page = newPage();
+    y = H - M - 10;
+  }
+  const sx = W - M - 250;
   if (inv.notes) {
-    text("NOTES", M, y, { size: 8, f: bold, color: MUTED });
-    y -= 14;
-    for (const ln of wrap(inv.notes, font, 10, W - 2 * M).slice(0, 12)) {
-      text(ln, M, y);
-      y -= 13;
+    text("Memo", M, y, { size: 10, f: bold });
+    let my = y - 26;
+    for (const ln of wrap(inv.notes, font, 9.5, 330).slice(0, 10)) {
+      text(ln, M + 40, my, { size: 9.5 });
+      my -= 13;
     }
   }
+  for (const r of summary.slice(0, -1)) {
+    text(r.label, sx, y, { size: 10, f: bold });
+    right(`${r.negative ? "-" : ""}${formatMoney(r.cents)}`, W - M, y, { size: 12, f: bold });
+    y -= 18;
+  }
+  page.drawLine({ start: { x: sx, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.75, color: INK });
+  y -= 22;
+  const balance = summary[summary.length - 1];
+  text(balance.label, sx, y, { size: 10.5, f: bold });
+  right(formatMoney(balance.cents), W - M, y - 2, { size: 18, f: bold });
 
-  page.drawText(clean(`${company.name} · Invoice ${invoiceLabel(inv.number)}`), { x: M, y: 30, size: 8, font, color: MUTED });
+  // PAID / VOID stamp on the first page
+  const stamp = inv.status === "paid" ? "PAID" : inv.status === "void" ? "VOID" : null;
+  if (stamp) {
+    const size = 130;
+    const w = bold.widthOfTextAtSize(stamp, size);
+    const angle = (35 * Math.PI) / 180;
+    pages[0].drawText(stamp, {
+      x: W / 2 - (w / 2) * Math.cos(angle) + (size / 3) * Math.sin(angle),
+      y: H / 2 - 60 - (w / 2) * Math.sin(angle),
+      size,
+      font: bold,
+      color: stamp === "PAID" ? rgb(0.13, 0.6, 0.38) : MUTED,
+      opacity: 0.28,
+      rotate: degrees(35),
+    });
+  }
+
+  pages.forEach((p, i) =>
+    p.drawText(clean(`${company.name} · Invoice ${invoiceLabel(inv.number)}${pages.length > 1 ? ` · Page ${i + 1} of ${pages.length}` : ""}`), {
+      x: M,
+      y: 20,
+      size: 7.5,
+      font,
+      color: MUTED,
+    }),
+  );
   return pdf.save();
 }

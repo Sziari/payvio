@@ -2,10 +2,12 @@ import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/data/context";
 import { appUrl } from "@/lib/env";
 import { emailSendingConfigured } from "@/lib/email/send";
-import { invoiceLabel, invoiceTimeline, invoiceTotals } from "@/lib/customer-invoices";
+import { billedByLine, earlierInvoices, invoiceLabel, invoiceTimeline, invoiceTotals } from "@/lib/customer-invoices";
+import { logoUrl } from "@/lib/company-logo";
+import { InvoiceDocument } from "@/components/billing/invoice-document";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { Card, CardHeader, Table, Td, Th } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { CustomerInvoiceBadge } from "@/components/billing/invoice-badge";
 import { cn } from "@/lib/utils";
 import { InvoiceActions } from "./invoice-actions";
@@ -19,8 +21,10 @@ function when(at: string | null) {
 export default async function CustomerInvoicePage({ params }: { params: Promise<{ id: string; invoiceId: string }> }) {
   const { id, invoiceId } = await params;
   const { repo, user } = await requireContext();
-  const [inv, job, company] = await Promise.all([repo.getCustomerInvoice(invoiceId), repo.getJob(id), repo.getCompany()]);
+  const [all, job, company] = await Promise.all([repo.listCustomerInvoices(), repo.getJob(id), repo.getCompany()]);
+  const inv = all.find((i) => i.id === invoiceId);
   if (!inv || inv.jobId !== id || !job) notFound();
+  const previous = billedByLine(earlierInvoices(inv, all));
 
   const t = invoiceTotals(inv);
   const timeline = invoiceTimeline(inv);
@@ -29,7 +33,7 @@ export default async function CustomerInvoicePage({ params }: { params: Promise<
 
   const stats = [
     { k: "Number", v: label },
-    { k: "Invoice total", v: formatMoney(t.totalCents) },
+    { k: "Billed this period", v: formatMoney(t.totalCents) },
     ...(t.retentionCents ? [{ k: `Retention (${inv.retentionPercent}%)`, v: formatMoney(t.retentionCents) }] : []),
     { k: inv.status === "paid" ? "Paid on" : "Due", v: inv.status === "paid" ? formatDate(inv.paidAt) : inv.dueDate ? formatDate(inv.dueDate) : "On receipt" },
   ];
@@ -102,40 +106,9 @@ export default async function CustomerInvoicePage({ params }: { params: Promise<
         </div>
       </Card>
 
-      {/* Line items */}
+      {/* The invoice as the client sees it */}
       <Card className="overflow-hidden">
-        <CardHeader title="Line items" description={[inv.billToName, inv.poNumber && `PO ${inv.poNumber}`, `Issued ${formatDate(inv.issueDate)}`].filter(Boolean).join(" · ")} />
-        <Table>
-          <thead>
-            <tr>
-              <Th className="w-10">#</Th>
-              <Th>Description</Th>
-              <Th className="text-right">Unit price</Th>
-              <Th className="text-right">Quantity</Th>
-              <Th className="text-right">Total</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {inv.lineItems.map((l, i) => (
-              <tr key={i}>
-                <Td className="text-muted">{i + 1}</Td>
-                <Td>{l.description}</Td>
-                <Td className="tabular text-right">{formatMoney(l.unitPriceCents)}</Td>
-                <Td className="tabular text-right">{l.quantity}</Td>
-                <Td className="tabular text-right font-semibold">{formatMoney(l.amountCents)}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-        <dl className="tabular ml-auto max-w-sm space-y-1.5 p-5 text-[15px]">
-          <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd>{formatMoney(t.subtotalCents)}</dd></div>
-          {t.taxCents !== 0 && <div className="flex justify-between"><dt className="text-muted">Tax</dt><dd>{formatMoney(t.taxCents)}</dd></div>}
-          {t.retentionCents !== 0 && (
-            <div className="flex justify-between"><dt className="text-muted">Less retention ({inv.retentionPercent}%)</dt><dd>-{formatMoney(t.retentionCents)}</dd></div>
-          )}
-          <div className="flex justify-between border-t border-border pt-2 text-lg font-bold"><dt>Amount due</dt><dd>{formatMoney(t.amountDueCents)}</dd></div>
-        </dl>
-        {inv.notes && <p className="border-t border-border/70 px-5 py-4 text-sm text-muted">{inv.notes}</p>}
+        <InvoiceDocument inv={inv} company={company} job={job} previous={previous} logoSrc={logoUrl(company.id, company.logoPath)} />
       </Card>
     </>
   );

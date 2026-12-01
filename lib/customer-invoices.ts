@@ -1,10 +1,17 @@
 // Customer invoices (billing GCs / clients). Pure helpers, safe to unit-test and use in the browser.
 
+/**
+ * One line of a job's schedule of values (progress billing).
+ * The same line (same key) appears on every invoice for the job; each invoice bills part of it.
+ */
 export type CustomerLineItem = {
+  key?: string; // stable id for the line across a job's invoices
   description: string;
-  quantity: number;
-  unitPriceCents: number;
-  amountCents: number; // quantity x unit price, rounded to the cent
+  scheduledValueCents?: number; // contract value of this line
+  amountCents: number; // billed on this invoice ("completed this period")
+  // Older simple invoices only:
+  quantity?: number;
+  unitPriceCents?: number;
 };
 
 export type CustomerInvoiceStatus = "draft" | "sent" | "paid" | "void";
@@ -53,6 +60,96 @@ export function invoiceTotals(inv: Pick<CustomerInvoice, "lineItems" | "taxCents
   const pct = Math.min(Math.max(inv.retentionPercent || 0, 0), 100);
   const retentionCents = Math.round((subtotalCents * pct) / 100);
   return { subtotalCents, taxCents: inv.taxCents, totalCents, retentionCents, amountDueCents: totalCents - retentionCents };
+}
+
+/** Key used to match a line across invoices (older lines without a key match by description). */
+export function lineKey(l: Pick<CustomerLineItem, "key" | "description">): string {
+  return l.key || `d:${l.description.trim().toLowerCase()}`;
+}
+
+/** A line's contract value. Older simple lines had none, so their amount is the whole line. */
+export function scheduledValue(l: CustomerLineItem): number {
+  return l.scheduledValueCents ?? l.amountCents;
+}
+
+/** Invoices that count as "previously billed" for this one: same job, earlier number, sent or paid. */
+export function earlierInvoices<T extends Pick<CustomerInvoice, "id" | "jobId" | "number" | "status">>(
+  inv: Pick<CustomerInvoice, "id" | "jobId" | "number">,
+  all: T[],
+): T[] {
+  return all.filter((o) => o.id !== inv.id && !!inv.jobId && o.jobId === inv.jobId && o.number < inv.number && (o.status === "sent" || o.status === "paid"));
+}
+
+/** Total billed per line key on the given invoices. */
+export function billedByLine(invoices: Pick<CustomerInvoice, "lineItems">[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const i of invoices) for (const l of i.lineItems) out[lineKey(l)] = (out[lineKey(l)] ?? 0) + l.amountCents;
+  return out;
+}
+
+export type ProgressRow = {
+  description: string;
+  scheduledCents: number;
+  previousCents: number;
+  thisPeriodCents: number;
+  toDateCents: number;
+  percent: number; // 0-100, whole number
+  balanceCents: number;
+};
+
+export type Progress = { rows: ProgressRow[]; totals: ProgressRow };
+
+const pct = (done: number, of: number) => (of > 0 ? Math.round((done / of) * 100) : 0);
+
+/** The schedule-of-values table: scheduled, previously completed, this period, to date, %, balance to finish. */
+export function progressTable(inv: Pick<CustomerInvoice, "lineItems">, previous: Record<string, number>): Progress {
+  const rows = inv.lineItems.map((l) => {
+    const scheduledCents = scheduledValue(l);
+    const previousCents = previous[lineKey(l)] ?? 0;
+    const toDateCents = previousCents + l.amountCents;
+    return {
+      description: l.description,
+      scheduledCents,
+      previousCents,
+      thisPeriodCents: l.amountCents,
+      toDateCents,
+      percent: pct(toDateCents, scheduledCents),
+      balanceCents: scheduledCents - toDateCents,
+    };
+  });
+  const sum = (k: keyof ProgressRow) => rows.reduce((t, r) => t + (r[k] as number), 0);
+  const scheduledCents = sum("scheduledCents");
+  const toDateCents = sum("toDateCents");
+  return {
+    rows,
+    totals: {
+      description: "Contract totals",
+      scheduledCents,
+      previousCents: sum("previousCents"),
+      thisPeriodCents: sum("thisPeriodCents"),
+      toDateCents,
+      percent: pct(toDateCents, scheduledCents),
+      balanceCents: scheduledCents - toDateCents,
+    },
+  };
+}
+
+/** Summary box under the table, top to bottom. The last row is the balance due. */
+export function invoiceSummary(
+  inv: Pick<CustomerInvoice, "lineItems" | "taxCents" | "retentionPercent" | "status" | "paidAmountCents">,
+  progress: Progress,
+): { label: string; cents: number; negative?: boolean }[] {
+  const t = invoiceTotals(inv);
+  const paid = inv.status === "paid" ? (inv.paidAmountCents ?? t.amountDueCents) : 0;
+  return [
+    { label: "Completed to date", cents: progress.totals.toDateCents },
+    ...(progress.totals.previousCents ? [{ label: "Less previously billed", cents: progress.totals.previousCents, negative: true }] : []),
+    ...(t.retentionCents ? [{ label: `Less retention (${inv.retentionPercent}%)`, cents: t.retentionCents, negative: true }] : []),
+    ...(t.taxCents ? [{ label: "Tax", cents: t.taxCents }] : []),
+    { label: "Invoice total", cents: t.amountDueCents },
+    ...(paid ? [{ label: "Payment", cents: paid, negative: true }] : []),
+    { label: "Balance due", cents: t.amountDueCents - paid },
+  ];
 }
 
 export function invoiceLabel(number: number): string {

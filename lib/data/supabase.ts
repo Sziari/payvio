@@ -118,7 +118,7 @@ const COLUMN: Record<string, string> = {
   billToName: "bill_to_name", billToEmail: "bill_to_email", billToAddress: "bill_to_address",
   issueDate: "issue_date", poNumber: "po_number", retentionPercent: "retention_percent",
   publicToken: "public_token", sentAt: "sent_at", sentTo: "sent_to", viewedAt: "viewed_at",
-  paidAmountCents: "paid_amount_cents", voidedAt: "voided_at",
+  paidAmountCents: "paid_amount_cents", voidedAt: "voided_at", notes: "notes",
 };
 
 export function toColumns(patch: Record<string, unknown>): Row {

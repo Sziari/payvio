@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { toColumns } from "@/lib/data/supabase";
+import type { NewClient, NewCustomerInvoice, NewJob, CustomerInvoiceEvents, CompanyPatch } from "@/lib/data/repo";
+
+// Every field the app saves must map to a database column, or live saves fail
+// (demo mode doesn't use this mapping, so these mistakes only show up live).
+describe("database column mapping", () => {
+  it("knows every customer invoice field", () => {
+    const inv: Required<NewCustomerInvoice & CustomerInvoiceEvents> = {
+      jobId: null, billToName: "", billToEmail: "", billToAddress: "", issueDate: "2026-01-01", dueDate: null,
+      poNumber: null, lineItems: [], taxCents: 0, retentionPercent: 0, notes: "Thanks", publicToken: "t",
+      status: "draft", sentAt: null, sentTo: null, viewedAt: null, paidAt: null, paidAmountCents: null, voidedAt: null,
+    };
+    expect(() => toColumns(inv)).not.toThrow();
+    expect(toColumns(inv).notes).toBe("Thanks");
+  });
+
+  it("knows every job and client field", () => {
+    const job: Required<NewJob> = {
+      name: "", jobNumber: null, address: null, city: null, customer: null, clientId: null, contractCents: 0, budgets: {}, archived: false,
+    };
+    const client: Required<NewClient> = { name: "", email: null, clientType: null, additionalEmails: [], address: null, phone: null };
+    expect(() => toColumns(job)).not.toThrow();
+    expect(() => toColumns(client)).not.toThrow();
+  });
+
+  it("knows every company field", () => {
+    const company: Required<CompanyPatch> = {
+      name: "", address: null, city: null, state: null, phone: null, startingCashCents: 0, minCashCents: 0, qboExpenseAccounts: {},
+      logoPath: null, email: null, showEmailOnDocuments: true, address2: null, zip: null, licenseNumber: null,
+      defaultInvoiceMemo: null, defaultPaymentTermsDays: null, defaultRetentionPercent: null,
+    };
+    expect(() => toColumns(company)).not.toThrow();
+  });
+});

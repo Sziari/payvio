@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { costTypes, type CostType } from "@/config/workflows";
 import { requireContext } from "@/lib/data/context";
 import { toCents } from "@/lib/money";
+import { features } from "@/config/features";
 import { clientTypes } from "@/config/clients";
 import type { Client } from "@/lib/types";
 
@@ -38,12 +39,12 @@ export async function saveJob(_prev: JobFormState, form: FormData): Promise<JobF
     clientId: client?.id ?? null,
     customer: client?.name ?? null,
     contractCents: contract ?? 0,
-    budgets,
   };
 
   let jobId = id;
-  if (id) await repo.updateJob(id, input);
-  else jobId = (await repo.createJob(input)).id;
+  // Budgets only change when the budget section is shown, so turning it off never erases saved budgets
+  if (id) await repo.updateJob(id, features.jobBudgets ? { ...input, budgets } : input);
+  else jobId = (await repo.createJob({ ...input, budgets })).id;
 
   revalidatePath("/jobs");
   redirect(`/jobs/${jobId}`);

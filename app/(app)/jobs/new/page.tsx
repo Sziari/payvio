@@ -7,7 +7,7 @@ export default async function NewJobPage() {
   const clients = await repo.listClients();
   return (
     <>
-      <PageHeader title="Add a job" description="Name the job, pick the client, and add the contract and budget." />
+      <PageHeader title="Add a job" description="Name the job, pick the client, and add the contract amount." />
       <JobForm clients={clients} />
     </>
   );

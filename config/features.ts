@@ -5,4 +5,5 @@ export const features = {
   payApps: false,
   lienNotices: false,
   darkMode: true,
+  jobBudgets: false, // "Budget by cost type" section on the job form (turn on to set budgets per job)
 };

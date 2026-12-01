@@ -5,6 +5,7 @@ import type {
   CustomerInvoiceEvents,
   NewCustomerInvoice,
   NewInvoice,
+  NewClient,
   NewJob,
   NewPayment,
   NewRecurring,
@@ -21,6 +22,7 @@ import type {
   ExpectedPayment,
   Invoice,
   Job,
+  Client,
   RecurringCost,
   Vendor,
 } from "@/lib/types";
@@ -30,6 +32,7 @@ import type {
 export type DemoStore = {
   company: Company;
   jobs: Job[];
+  clients: Client[];
   vendors: Vendor[];
   invoices: Invoice[];
   payments: ExpectedPayment[];
@@ -60,9 +63,21 @@ function createStore(): DemoStore {
     }
     return { ...inv, vendorId: v?.id ?? null };
   });
+  // One client per distinct customer name on the sample jobs
+  const clients: Client[] = [];
+  const jobs = s.jobs.map((j) => {
+    if (!j.customer) return j;
+    let c = clients.find((x) => x.name === j.customer);
+    if (!c) {
+      c = { id: uid(), name: j.customer, email: null, clientType: "General contractor", additionalEmails: [], address: null, phone: null, createdAt: j.createdAt };
+      clients.push(c);
+    }
+    return { ...j, clientId: c.id };
+  });
   return {
     company: { ...s.company, id: DEMO_COMPANY_ID, inboundSlug: "advance-concrete" },
-    jobs: s.jobs,
+    jobs,
+    clients,
     vendors,
     invoices,
     payments: s.payments,
@@ -126,6 +141,16 @@ export class DemoRepo implements Repo {
   async updateCompany(patch: CompanyPatch) { Object.assign(this.s.company, patch); }
   async listMembers() { return [{ userId: DEMO_USER.id, email: DEMO_USER.email, role: DEMO_USER.role }]; }
 
+  async listClients() { return clone([...this.s.clients].sort((a, b) => a.name.localeCompare(b.name))); }
+  async createClient(input: NewClient) {
+    const c: Client = { ...input, id: uid(), createdAt: new Date().toISOString() };
+    this.s.clients.push(c);
+    return clone(c);
+  }
+  async updateClient(id: string, patch: Partial<NewClient>) {
+    const c = this.s.clients.find((x) => x.id === id);
+    if (c) Object.assign(c, patch);
+  }
   async listJobs() { return clone(this.s.jobs); }
   async getJob(id: string) { return clone(this.s.jobs.find((j) => j.id === id) ?? null); }
   async createJob(input: NewJob) {

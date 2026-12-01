@@ -5,10 +5,11 @@ import { useActionState } from "react";
 import { costTypes } from "@/config/workflows";
 import { Button, Card, CardHeader, Field, Input, Notice } from "@/components/ui";
 import { centsToInput } from "@/lib/money";
-import type { Job } from "@/lib/types";
+import type { Client, Job } from "@/lib/types";
+import { ClientPicker } from "./client-picker";
 import { saveJob } from "./actions";
 
-export function JobForm({ job }: { job?: Job }) {
+export function JobForm({ job, clients }: { job?: Job; clients: Client[] }) {
   const [state, action, pending] = useActionState(saveJob, undefined);
   return (
     <form action={action} className="space-y-6">
@@ -19,11 +20,11 @@ export function JobForm({ job }: { job?: Job }) {
           <Field label="Job name" className="sm:col-span-2">
             <Input name="name" defaultValue={job?.name} placeholder="Dixon Warehouse Slab" required />
           </Field>
+          <Field label="Client" hint="Who you're doing the work for. Not listed? Choose Create new client." className="sm:col-span-2">
+            <ClientPicker clients={clients} value={job?.clientId ?? null} />
+          </Field>
           <Field label="Job number" hint="Suppliers often print this on invoices. It helps match them.">
             <Input name="jobNumber" defaultValue={job?.jobNumber ?? ""} placeholder="2401" />
-          </Field>
-          <Field label="GC / customer">
-            <Input name="customer" defaultValue={job?.customer ?? ""} placeholder="Westbrook Builders" />
           </Field>
           <Field label="Job address" hint="Used to match supplier invoices by ship-to address.">
             <Input name="address" defaultValue={job?.address ?? ""} placeholder="2700 Plaza Ct" />

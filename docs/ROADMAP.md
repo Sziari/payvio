@@ -15,6 +15,7 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 - ✅ Email-in invoices with guided Gmail/Outlook forwarding setup
 - ✅ Billing: create and send customer invoices (retention, PDF, client view link, sent/viewed/paid timeline); sent invoices feed the cash forecast
 - ✅ Job workspace: job details on the left, Overview / Supplier bills (money out) / Customer invoices (money in) / Job details
+- ✅ Clients: pick a client when adding a job, or add a new one (name, email, type, extra emails, address, phone); new invoices fill in from the client
 - ✅ Settings: Profile, Business details with live invoice preview, company logo on invoices, invoice defaults (memo, payment terms, retention)
 - ✅ "Get started" checklist for new customers
 - ✅ Home page, sign-in / create account page, Privacy Policy, Terms of Service

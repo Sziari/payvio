@@ -12,8 +12,10 @@ import type {
   Member,
   RecurringCost,
   Vendor,
+  Client,
 } from "@/lib/types";
 
+export type NewClient = Omit<Client, "id" | "createdAt">;
 export type NewJob = Omit<Job, "id" | "createdAt" | "archived"> & { archived?: boolean };
 export type NewInvoice = Partial<Omit<Invoice, "id" | "createdAt">>;
 export type NewPayment = Omit<ExpectedPayment, "id">;
@@ -32,6 +34,9 @@ export interface Repo {
   updateCompany(patch: CompanyPatch): Promise<void>;
   listMembers(): Promise<Member[]>;
 
+  listClients(): Promise<Client[]>;
+  createClient(input: NewClient): Promise<Client>;
+  updateClient(id: string, patch: Partial<NewClient>): Promise<void>;
   listJobs(): Promise<Job[]>;
   getJob(id: string): Promise<Job | null>;
   createJob(input: NewJob): Promise<Job>;

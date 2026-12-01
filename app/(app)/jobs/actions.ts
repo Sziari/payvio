@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { costTypes, type CostType } from "@/config/workflows";
 import { requireContext } from "@/lib/data/context";
 import { toCents } from "@/lib/money";
+import { clientTypes } from "@/config/clients";
+import type { Client } from "@/lib/types";
 
 export type JobFormState = { error?: string } | undefined;
 
@@ -23,13 +25,18 @@ export async function saveJob(_prev: JobFormState, form: FormData): Promise<JobF
     if (v !== null && v !== 0) budgets[t] = v;
   }
 
+  const clientId = String(form.get("clientId") ?? "");
+  const client = clientId ? (await repo.listClients()).find((c) => c.id === clientId) : undefined;
+  if (clientId && !client) return { error: "That client couldn't be found. Pick it again." };
+
   const text = (k: string) => String(form.get(k) ?? "").trim() || null;
   const input = {
     name,
     jobNumber: text("jobNumber"),
     address: text("address"),
     city: text("city"),
-    customer: text("customer"),
+    clientId: client?.id ?? null,
+    customer: client?.name ?? null,
     contractCents: contract ?? 0,
     budgets,
   };
@@ -47,4 +54,44 @@ export async function setJobArchived(id: string, archived: boolean) {
   await repo.updateJob(id, { archived });
   revalidatePath("/jobs");
   revalidatePath(`/jobs/${id}`);
+}
+
+export type ClientInput = {
+  name: string;
+  email: string;
+  clientType: string;
+  additionalEmails: string;
+  address: string;
+  phone: string;
+};
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function addClient(input: ClientInput): Promise<{ ok: true; client: Client } | { ok: false; error: string }> {
+  const { repo } = await requireContext();
+  const name = input.name.trim().slice(0, 200);
+  if (!name) return { ok: false, error: "Enter the client's name." };
+  const existing = (await repo.listClients()).find((c) => c.name.toLowerCase() === name.toLowerCase());
+  if (existing) return { ok: false, error: `"${existing.name}" is already in your client list. Pick it from the list.` };
+  const email = input.email.trim().slice(0, 200);
+  if (email && !EMAIL.test(email)) return { ok: false, error: "That email address doesn't look right." };
+  const additionalEmails = input.additionalEmails
+    .split(/[,;\s]+/)
+    .map((e) => e.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+  const bad = additionalEmails.find((e) => !EMAIL.test(e));
+  if (bad) return { ok: false, error: `"${bad}" doesn't look like an email address.` };
+  const clientType = (clientTypes as readonly string[]).includes(input.clientType) ? input.clientType : null;
+
+  const client = await repo.createClient({
+    name,
+    email: email || null,
+    clientType,
+    additionalEmails,
+    address: input.address.trim().slice(0, 300) || null,
+    phone: input.phone.trim().slice(0, 40) || null,
+  });
+  revalidatePath("/jobs");
+  return { ok: true, client };
 }

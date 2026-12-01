@@ -31,10 +31,22 @@ export type Job = {
   jobNumber: string | null;
   address: string | null;
   city: string | null;
-  customer: string | null;
+  customer: string | null; // client's name, kept for reports and older jobs
+  clientId?: string | null;
   contractCents: number;
   budgets: Partial<Record<CostType, number>>; // cents
   archived: boolean;
+  createdAt: string;
+};
+
+export type Client = {
+  id: string;
+  name: string;
+  email: string | null;
+  clientType: string | null;
+  additionalEmails: string[];
+  address: string | null;
+  phone: string | null;
   createdAt: string;
 };
 

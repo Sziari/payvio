@@ -5,6 +5,7 @@ import type {
   CustomerInvoiceEvents,
   NewCustomerInvoice,
   NewInvoice,
+  NewClient,
   NewJob,
   NewPayment,
   NewRecurring,
@@ -20,6 +21,7 @@ import type {
   ExpectedPayment,
   Invoice,
   Job,
+  Client,
   Member,
   RecurringCost,
   Vendor,
@@ -42,8 +44,12 @@ export const map = {
     defaultPaymentTermsDays: r.default_payment_terms_days ?? null,
     defaultRetentionPercent: r.default_retention_percent === null || r.default_retention_percent === undefined ? null : Number(r.default_retention_percent),
   }),
+  client: (r: Row): Client => ({
+    id: r.id, name: r.name, email: r.email, clientType: r.client_type, additionalEmails: r.additional_emails ?? [],
+    address: r.address, phone: r.phone, createdAt: r.created_at,
+  }),
   job: (r: Row): Job => ({
-    id: r.id, name: r.name, jobNumber: r.job_number, address: r.address, city: r.city, customer: r.customer,
+    id: r.id, name: r.name, jobNumber: r.job_number, address: r.address, city: r.city, customer: r.customer, clientId: r.client_id ?? null,
     contractCents: num(r.contract_cents), budgets: r.budgets ?? {}, archived: r.archived, createdAt: r.created_at,
   }),
   vendor: (r: Row): Vendor => ({ id: r.id, name: r.name, qboVendorId: r.qbo_vendor_id }),
@@ -95,6 +101,7 @@ const COLUMN: Record<string, string> = {
   email: "email", showEmailOnDocuments: "show_email_on_documents", address2: "address2", zip: "zip",
   licenseNumber: "license_number", defaultInvoiceMemo: "default_invoice_memo",
   defaultPaymentTermsDays: "default_payment_terms_days", defaultRetentionPercent: "default_retention_percent",
+  clientType: "client_type", additionalEmails: "additional_emails", clientId: "client_id",
   jobNumber: "job_number", customer: "customer", contractCents: "contract_cents", budgets: "budgets", archived: "archived",
   qboVendorId: "qbo_vendor_id",
   vendorId: "vendor_id", vendorName: "vendor_name", invoiceNumber: "invoice_number", invoiceDate: "invoice_date",
@@ -164,6 +171,18 @@ export class SupabaseRepo implements Repo {
     return rows.map((r: Row) => ({ userId: r.user_id, email: r.email, role: r.role }));
   }
 
+  async listClients() {
+    const rows = check(await this.from("clients").select("*").eq("company_id", this.companyId).order("name"));
+    return (rows as Row[]).map(map.client);
+  }
+  async createClient(input: NewClient) {
+    return map.client(
+      check(await this.from("clients").insert({ ...toColumns(input), company_id: this.companyId }).select("*").single()),
+    );
+  }
+  async updateClient(id: string, patch: Partial<NewClient>) {
+    check(await this.from("clients").update(toColumns(patch)).eq("company_id", this.companyId).eq("id", id));
+  }
   async listJobs() {
     const rows = check(await this.from("jobs").select("*").eq("company_id", this.companyId).order("created_at"));
     return rows.map(map.job);

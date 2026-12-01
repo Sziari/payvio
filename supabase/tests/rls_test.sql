@@ -101,6 +101,19 @@ do $$ begin
   if (select status from public.customer_invoices limit 1) <> 'sent' then raise exception 'FAIL: Bob changed Alice''s customer invoice'; end if;
 end $$;
 
+-- Clients: private per company
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.clients (company_id, name, client_type) values (:'a_id', 'Summit GC', 'General contractor');
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+update public.clients set name = 'Hacked';
+do $$ begin
+  if (select count(*) from public.clients) <> 0 then raise exception 'FAIL: Bob sees Alice''s clients'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  if (select name from public.clients limit 1) <> 'Summit GC' then raise exception 'FAIL: Bob changed Alice''s client'; end if;
+end $$;
+
 -- Secrets table is never readable by signed-in users (no table permission at all)
 do $$ begin
   begin

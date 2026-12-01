@@ -6,12 +6,12 @@ import { JobForm } from "../../job-form";
 export default async function EditJobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { repo } = await requireContext();
-  const job = await repo.getJob(id);
+  const [job, clients] = await Promise.all([repo.getJob(id), repo.listClients()]);
   if (!job) notFound();
   return (
     <>
       <PageHeader title="Job details" description="Name, number, address, client, contract and budgets." />
-      <JobForm job={job} />
+      <JobForm job={job} clients={clients} />
     </>
   );
 }

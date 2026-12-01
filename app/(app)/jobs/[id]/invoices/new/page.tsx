@@ -8,11 +8,12 @@ import { InvoiceEditor } from "../invoice-editor";
 export default async function NewInvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { repo } = await requireContext();
-  const [job, all, company] = await Promise.all([repo.getJob(id), repo.listCustomerInvoices(), repo.getCompany()]);
+  const [job, all, company, clients] = await Promise.all([repo.getJob(id), repo.listCustomerInvoices(), repo.getCompany(), repo.listClients()]);
   if (!job) notFound();
   // Reuse what was on this job's (or this client's) last invoice
   const last =
     all.find((i) => i.jobId === id) ?? all.find((i) => job.customer && i.billToName?.toLowerCase() === job.customer.toLowerCase());
+  const client = clients.find((c) => c.id === job.clientId);
   const today = todayISO();
   const nextNumber = all.reduce((m, i) => Math.max(m, i.number), 0) + 1;
 
@@ -24,9 +25,9 @@ export default async function NewInvoicePage({ params }: { params: Promise<{ id:
         invoiceId={null}
         numberLabel={invoiceLabel(nextNumber)}
         initial={{
-          billToName: last?.billToName ?? job.customer ?? "",
-          billToEmail: last?.billToEmail ?? "",
-          billToAddress: last?.billToAddress ?? "",
+          billToName: last?.billToName ?? client?.name ?? job.customer ?? "",
+          billToEmail: last?.billToEmail ?? client?.email ?? "",
+          billToAddress: last?.billToAddress ?? client?.address ?? "",
           issueDate: today,
           dueDate: addDays(today, company.defaultPaymentTermsDays ?? 30),
           poNumber: last?.poNumber ?? "",

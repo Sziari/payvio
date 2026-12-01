@@ -134,8 +134,13 @@ async function loadInvoice(id: string) {
 }
 
 /** After sending: status, timeline, and the expected payment in the cash forecast. */
-async function markSent(repo: Awaited<ReturnType<typeof requireContext>>["repo"], inv: CustomerInvoice, sentTo: string | null) {
-  await repo.updateCustomerInvoice(inv.id, { status: "sent", sentAt: new Date().toISOString(), sentTo });
+async function markSent(
+  repo: Awaited<ReturnType<typeof requireContext>>["repo"],
+  inv: CustomerInvoice,
+  sentTo: string | null,
+  sentMethod: NonNullable<CustomerInvoice["sentMethod"]>,
+) {
+  await repo.updateCustomerInvoice(inv.id, { status: "sent", sentAt: new Date().toISOString(), sentTo, sentMethod });
   const t = invoiceTotals(inv);
   await repo.upsertInvoicePayment(inv.id, {
     jobId: inv.jobId,
@@ -181,29 +186,36 @@ ${note ? `<p>${escapeHtml(note).replace(/\n/g, "<br>")}</p>` : ""}
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Email not sent." };
   }
-  await markSent(repo, inv, to.trim());
+  await markSent(repo, inv, to.trim(), "payvio_email");
   refresh(inv.jobId, id);
   return { ok: true, message: `Sent to ${to.trim()}. It's now in your cash forecast for ${formatDate(inv.dueDate ?? addDays(inv.issueDate, 30))}.` };
 }
 
 /** "I sent it myself" (from my own email, with the link or PDF). */
-export async function markSentManually(id: string, to: string): Promise<Result> {
+export async function markSentManually(id: string, to: string, how: "own_email" | "other" = "own_email"): Promise<Result> {
   const { repo, user, inv } = await loadInvoice(id);
   if (!canManage(user.role)) return { ok: false, error: "Only the owner or office manager can send invoices." };
   if (inv.status === "void") return { ok: false, error: "This invoice is void." };
-  await markSent(repo, inv, to.trim() || inv.billToEmail);
+  if (how === "own_email" && !isValidEmail(to)) return { ok: false, error: "Enter the client's email address first." };
+  await markSent(repo, inv, to.trim() || inv.billToEmail, how);
   refresh(inv.jobId, id);
   return { ok: true, message: "Marked as sent and added to your cash forecast." };
 }
 
-export async function recordPayment(id: string, date: string, amount: string): Promise<Result> {
+export async function recordPayment(id: string, date: string, amount: string, bankTxnId?: string): Promise<Result> {
   const { repo, user, inv } = await loadInvoice(id);
   if (!canManage(user.role)) return { ok: false, error: "Only the owner or office manager can record payments." };
   if (inv.status !== "sent") return { ok: false, error: "Only sent invoices can be marked paid." };
   if (!isValidISODate(date) || date > addDays(todayISO(), 1)) return { ok: false, error: "Pick the date you were paid." };
   const cents = toCents(amount);
   if (cents === null || cents <= 0) return { ok: false, error: "Enter the amount you received." };
-  await repo.updateCustomerInvoice(id, { status: "paid", paidAt: date, paidAmountCents: cents });
+  await repo.updateCustomerInvoice(id, {
+    status: "paid",
+    paidAt: date,
+    paidAmountCents: cents,
+    paidMethod: bankTxnId ? "bank_match" : "recorded",
+    paidBankTxnId: bankTxnId ? bankTxnId.slice(0, 100) : null,
+  });
   await repo.setInvoicePaymentReceived(id, true);
   refresh(inv.jobId, id);
   const due = invoiceTotals(inv).amountDueCents;
@@ -217,7 +229,7 @@ export async function markUnpaid(id: string): Promise<Result> {
   const { repo, user, inv } = await loadInvoice(id);
   if (!canManage(user.role)) return { ok: false, error: "Only the owner or office manager can change payments." };
   if (inv.status !== "paid") return { ok: true };
-  await repo.updateCustomerInvoice(id, { status: "sent", paidAt: null, paidAmountCents: null });
+  await repo.updateCustomerInvoice(id, { status: "sent", paidAt: null, paidAmountCents: null, paidMethod: null, paidBankTxnId: null });
   await repo.setInvoicePaymentReceived(id, false);
   refresh(inv.jobId, id);
   return { ok: true };

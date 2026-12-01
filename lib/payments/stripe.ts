@@ -109,7 +109,7 @@ export async function applyPaymentUpdate(u: PaymentUpdate, method: string | null
     if (inv.status === "paid") return;
     await db
       .from("customer_invoices")
-      .update({ ...online, status: "paid", paid_at: todayISO(), paid_amount_cents: u.amountCents, online_payment_status: "succeeded", online_payment_at: now, online_payment_error: null })
+      .update({ ...online, status: "paid", paid_at: todayISO(), paid_amount_cents: u.amountCents, paid_method: "online", online_payment_status: "succeeded", online_payment_at: now, online_payment_error: null })
       .eq("id", u.invoiceId)
       .eq("company_id", u.companyId);
     await db.from("expected_payments").update({ received: true }).eq("customer_invoice_id", u.invoiceId).eq("company_id", u.companyId);

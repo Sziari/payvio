@@ -94,7 +94,13 @@ function createStore(): DemoStore {
     connections: [],
     secrets: new Map(),
     accounts: [],
-    transactions: [],
+    // A client payment that arrived in the bank: matches invoice #2 (Summit), so Billing offers "Mark paid"
+    transactions: [
+      {
+        id: "demo-txn-1", plaidTransactionId: "demo-txn-1", accountId: "demo-acct", date: addDays(todayISO(), -1),
+        name: "SUMMIT GENERAL CONTRACTORS ACH PMT", amountCents: -7_065_000, pending: false,
+      },
+    ],
     files: new Map(),
     customerInvoices: sampleCustomerInvoices(),
     changeOrders: [],

@@ -85,6 +85,8 @@ export const map = {
     paidAt: r.paid_at, paidAmountCents: numOrNull(r.paid_amount_cents), voidedAt: r.voided_at, createdAt: r.created_at,
     onlinePaymentStatus: r.online_payment_status ?? null, onlinePaymentMethod: r.online_payment_method ?? null,
     onlinePaymentAt: r.online_payment_at ?? null, onlinePaymentError: r.online_payment_error ?? null,
+    sentMethod: r.sent_method ?? null, viewCount: Number(r.view_count ?? 0), lastViewedAt: r.last_viewed_at ?? null,
+    paidMethod: r.paid_method ?? null, paidBankTxnId: r.paid_bank_txn_id ?? null,
   }),
   estimate: (r: Row): Estimate => ({
     id: r.id, jobId: r.job_id, number: Number(r.number), name: r.name, status: r.status, rows: r.rows ?? [],
@@ -142,7 +144,7 @@ const COLUMN: Record<string, string> = {
   billToName: "bill_to_name", billToEmail: "bill_to_email", billToAddress: "bill_to_address",
   issueDate: "issue_date", poNumber: "po_number", retentionPercent: "retention_percent",
   publicToken: "public_token", sentAt: "sent_at", sentTo: "sent_to", viewedAt: "viewed_at",
-  paidAmountCents: "paid_amount_cents", voidedAt: "voided_at", notes: "notes", title: "title", description: "description", daysAdded: "days_added", sovLines: "sov_lines", rows: "rows", paymentSchedule: "payment_schedule", summary: "summary", terms: "terms", coverPage: "cover_page", requireSignature: "require_signature", expiresOn: "expires_on", files: "files", format: "format", acceptedAt: "accepted_at", acceptedByName: "accepted_by_name", approvedAt: "approved_at", approvedByName: "approved_by_name", declinedAt: "declined_at", declineReason: "decline_reason",
+  paidAmountCents: "paid_amount_cents", voidedAt: "voided_at", notes: "notes", sentMethod: "sent_method", paidMethod: "paid_method", paidBankTxnId: "paid_bank_txn_id", title: "title", description: "description", daysAdded: "days_added", sovLines: "sov_lines", rows: "rows", paymentSchedule: "payment_schedule", summary: "summary", terms: "terms", coverPage: "cover_page", requireSignature: "require_signature", expiresOn: "expires_on", files: "files", format: "format", acceptedAt: "accepted_at", acceptedByName: "accepted_by_name", approvedAt: "approved_at", approvedByName: "approved_by_name", declinedAt: "declined_at", declineReason: "decline_reason",
 };
 
 export function toColumns(patch: Record<string, unknown>): Row {

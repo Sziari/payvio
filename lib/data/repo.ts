@@ -133,7 +133,7 @@ export type ChangeOrderEvents = Partial<
   Pick<ChangeOrder, "status" | "sentAt" | "sentTo" | "viewedAt" | "approvedAt" | "approvedByName" | "declinedAt" | "declineReason">
 >;
 export type CustomerInvoiceEvents = Partial<
-  Pick<CustomerInvoice, "status" | "sentAt" | "sentTo" | "viewedAt" | "paidAt" | "paidAmountCents" | "voidedAt">
+  Pick<CustomerInvoice, "status" | "sentAt" | "sentTo" | "viewedAt" | "paidAt" | "paidAmountCents" | "voidedAt" | "sentMethod" | "paidMethod" | "paidBankTxnId">
 >;
 
 export type SessionUser = { id: string; email: string | null; role: Role; fullName?: string | null; phone?: string | null };

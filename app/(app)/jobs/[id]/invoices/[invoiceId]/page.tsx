@@ -11,6 +11,8 @@ import { Card } from "@/components/ui";
 import { CustomerInvoiceBadge } from "@/components/billing/invoice-badge";
 import { cn } from "@/lib/utils";
 import { InvoiceActions } from "./invoice-actions";
+import { matchDeposits } from "@/lib/payment-match";
+import { PaymentFound } from "@/components/billing/payment-found";
 
 function when(at: string | null) {
   if (!at) return null;
@@ -21,10 +23,13 @@ function when(at: string | null) {
 export default async function CustomerInvoicePage({ params }: { params: Promise<{ id: string; invoiceId: string }> }) {
   const { id, invoiceId } = await params;
   const { repo, user } = await requireContext();
-  const [all, job, company] = await Promise.all([repo.listCustomerInvoices(), repo.getJob(id), repo.getCompany()]);
+  const [all, job, company, txns] = await Promise.all([repo.listCustomerInvoices(), repo.getJob(id), repo.getCompany(), repo.listBankTransactions(300)]);
   const inv = all.find((i) => i.id === invoiceId);
   if (!inv || inv.jobId !== id || !job) notFound();
   const previous = billedByLine(earlierInvoices(inv, all));
+  // A deposit in the bank feed that looks like this invoice's payment
+  const used = new Set(all.map((i) => i.paidBankTxnId).filter((x): x is string => !!x));
+  const found = inv.status === "sent" ? matchDeposits(all, txns, used).find((m) => m.invoiceId === inv.id) : undefined;
 
   const t = invoiceTotals(inv);
   const timeline = invoiceTimeline(inv);
@@ -61,6 +66,12 @@ export default async function CustomerInvoicePage({ params }: { params: Promise<
           numberLabel={label}
         />
       </div>
+
+      {found && (
+        <div className="mb-4">
+          <PaymentFound invoiceId={inv.id} txnId={found.txn.id} date={found.txn.date} name={found.txn.name} amountCents={found.amountCents} />
+        </div>
+      )}
 
       {/* Summary + timeline + preview */}
       <Card className="mb-6">

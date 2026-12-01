@@ -48,18 +48,23 @@ export async function invoiceByToken(
   return { invoice: map.customerInvoice(row), company: map.company(c), job: j ? map.job(j) : null, previous };
 }
 
-/** First time the client opens the link: record it for the timeline. */
+/** The client opened the link or downloaded the PDF: count it (the first time is the "viewed" date). */
 export async function markInvoiceViewed(token: string): Promise<void> {
   const now = new Date().toISOString();
   if (isDemo) {
     const inv = demoStore().customerInvoices.find((i) => i.publicToken === token);
-    if (inv && !inv.viewedAt && inv.status !== "draft") inv.viewedAt = now;
+    if (inv && inv.status !== "draft") {
+      inv.viewedAt ??= now;
+      inv.viewCount = (inv.viewCount ?? 0) + 1;
+      inv.lastViewedAt = now;
+    }
     return;
   }
-  await createSupabaseAdmin()
+  const db = createSupabaseAdmin();
+  const { data: row } = await db.from("customer_invoices").select("id, viewed_at, view_count").eq("public_token", token).neq("status", "draft").maybeSingle();
+  if (!row) return;
+  await db
     .from("customer_invoices")
-    .update({ viewed_at: now })
-    .eq("public_token", token)
-    .is("viewed_at", null)
-    .neq("status", "draft");
+    .update({ viewed_at: row.viewed_at ?? now, view_count: (row.view_count ?? 0) + 1, last_viewed_at: now })
+    .eq("id", row.id);
 }

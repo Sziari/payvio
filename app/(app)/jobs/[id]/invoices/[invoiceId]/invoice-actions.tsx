@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ChevronDown, Copy, Download, Mail, Pencil, Send, Wallet } from "lucide-react";
 import { Button, Card, Field, Input, Notice, Textarea, buttonVariants } from "@/components/ui";
-import { CopyButton } from "@/components/copy-button";
+import { ComposeLinks, Popup } from "@/components/billing/compose-links";
 import { centsToInput } from "@/lib/money";
 import { todayISO } from "@/lib/dates";
 import type { CustomerInvoiceStatus } from "@/lib/customer-invoices";
@@ -133,10 +133,9 @@ export function InvoiceActions(p: Props) {
       )}
 
       {panel === "send" && (
-        <Card className="mt-4 p-5 text-left">
-          <p className="font-semibold">Send invoice {p.numberLabel}</p>
+        <Popup title={`Send invoice ${p.numberLabel}`} onClose={() => setPanel(null)}>
           {p.emailReady ? (
-            <div className="mt-3 space-y-3">
+            <div className="space-y-3">
               <Field label="To">
                 <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="ap@client.com" />
               </Field>
@@ -149,36 +148,48 @@ export function InvoiceActions(p: Props) {
               </Button>
             </div>
           ) : (
-            <div className="mt-3 space-y-3 text-sm">
-              <p className="text-muted">
-                Payvio can&apos;t send email for you yet. Send it from your own email in 3 steps. You&apos;ll still see when the
-                client opens it.
+            <div className="space-y-4 text-sm">
+              <p>
+                Send it from your own email. Payvio marks the invoice as sent and opens an email with the invoice link ready. Just press
+                Send. You&apos;ll see here when the client opens it.
               </p>
-              <ol className="list-decimal space-y-2 pl-5">
-                <li>
-                  Copy the client link{" "}
-                  <span className="ml-1 inline-flex"><CopyButton text={p.publicLink} label="Copy link" /></span>{" "}
-                  or{" "}
-                  <a className="underline" href={`/api/customer-invoices/${p.id}/pdf?download=1`}>download the PDF</a>.
-                </li>
-                <li>
-                  Email it to the client.{" "}
-                  <a className="underline" href={`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(`Invoice ${p.numberLabel} from ${p.companyName}`)}&body=${emailBody}`}>
-                    Open a ready-made email
-                  </a>
-                </li>
-                <li>Then confirm here:</li>
-              </ol>
-              <Field label="Sent to">
+              <Field label="Client's email">
                 <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="ap@client.com" />
               </Field>
-              <Button disabled={pending} onClick={() => run(() => markSentManually(p.id, to))}>
-                I&apos;ve sent it
-              </Button>
+              <ComposeLinks
+                to={to}
+                subject={`Invoice ${p.numberLabel} from ${p.companyName}`}
+                body={decodeURIComponent(emailBody)}
+                onSend={async () => {
+                  if (p.status === "sent") return true;
+                  const r = await markSentManually(p.id, to);
+                  setResult(r);
+                  if (r.ok) {
+                    setPanel(null);
+                    router.refresh();
+                  }
+                  return r.ok;
+                }}
+              />
+              <p className="text-xs text-muted">
+                Want to attach the PDF too?{" "}
+                <a className="underline" href={`/api/customer-invoices/${p.id}/pdf?download=1`}>
+                  Download it
+                </a>{" "}
+                and add it to the email. The link in the email already lets them view and download it.
+              </p>
+              {p.status === "draft" && (
+                <div className="border-t border-border pt-3">
+                  <p className="text-xs text-muted">Already sent it another way (printed, through the GC&apos;s portal)?</p>
+                  <Button variant="ghost" size="sm" className="mt-1" disabled={pending} onClick={() => run(() => markSentManually(p.id, to, "other"))}>
+                    Just mark it as sent
+                  </Button>
+                </div>
+              )}
             </div>
           )}
           {result && !result.ok && <Notice tone="danger" className="mt-3">{result.error}</Notice>}
-        </Card>
+        </Popup>
       )}
 
       {panel === "pay" && (

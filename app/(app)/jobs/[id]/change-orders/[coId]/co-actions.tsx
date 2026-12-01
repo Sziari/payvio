@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { Ban, CheckCircle2, Mail, Pencil, Send, Trash2, XCircle } from "lucide-react";
 import { Button, Card, Field, Input, Notice, Textarea, buttonVariants } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
+import { ComposeLinks, Popup } from "@/components/billing/compose-links";
 import type { ChangeOrderStatus } from "@/lib/change-orders";
 import {
   deleteChangeOrderDraft,
@@ -95,8 +96,7 @@ export function ChangeOrderActions(p: {
       )}
 
       {panel === "send" && (
-        <Card className="mt-4 p-5 text-left sm:w-[440px]">
-          <p className="font-semibold">Send {p.label} for approval</p>
+        <Popup title={`Send ${p.label} for approval`} onClose={() => setPanel(null)}>
           {p.emailReady ? (
             <div className="mt-3 space-y-3">
               <Field label="To">
@@ -112,29 +112,34 @@ export function ChangeOrderActions(p: {
             </div>
           ) : (
             <div className="mt-3 space-y-3 text-sm">
-              <p className="text-muted">Send the approval link from your own email. The client approves it online and you&apos;ll see it here.</p>
-              <ol className="list-decimal space-y-2 pl-5">
-                <li>
-                  Copy the link <span className="ml-1 inline-flex"><CopyButton text={p.publicLink} label="Copy link" /></span>
-                </li>
-                <li>
-                  Email it to the client.{" "}
-                  <a className="underline" href={`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(`Change order ${p.label} from ${p.companyName}`)}&body=${emailBody}`}>
-                    Open a ready-made email
-                  </a>
-                </li>
-                <li>Then confirm here:</li>
-              </ol>
-              <Field label="Sent to">
+              <p className="text-muted">Send it from your own email. Payvio marks it as sent and opens an email with the link ready. Just press Send. The client approves it online and you&apos;ll see it here.</p>
+              <Field label="Client's email">
                 <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="client@email.com" />
               </Field>
-              <Button disabled={pending} onClick={() => run(() => markChangeOrderSent(p.id, to))}>
-                I&apos;ve sent it
-              </Button>
+              <ComposeLinks
+                to={to}
+                subject={`Change order ${p.label} from ${p.companyName}`}
+                body={decodeURIComponent(emailBody)}
+                onSend={async () => {
+                  if (p.status !== "draft") return true;
+                  const r = await markChangeOrderSent(p.id, to);
+                  setResult(r);
+                  if (r.ok) {
+                    setPanel(null);
+                    router.refresh();
+                  }
+                  return r.ok;
+                }}
+              />
+              {p.status === "draft" && (
+                <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => markChangeOrderSent(p.id, to))}>
+                  Already sent it another way? Just mark it as sent
+                </Button>
+              )}
             </div>
           )}
           {result && !result.ok && <Notice tone="danger" className="mt-3">{result.error}</Notice>}
-        </Card>
+        </Popup>
       )}
 
       {panel === "approve" && (

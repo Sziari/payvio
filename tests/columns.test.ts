@@ -10,6 +10,7 @@ describe("database column mapping", () => {
       jobId: null, billToName: "", billToEmail: "", billToAddress: "", issueDate: "2026-01-01", dueDate: null,
       poNumber: null, lineItems: [], taxCents: 0, retentionPercent: 0, notes: "Thanks", publicToken: "t",
       status: "draft", sentAt: null, sentTo: null, viewedAt: null, paidAt: null, paidAmountCents: null, voidedAt: null,
+      sentMethod: null, paidMethod: null, paidBankTxnId: null,
     };
     expect(() => toColumns(inv)).not.toThrow();
     expect(toColumns(inv).notes).toBe("Thanks");

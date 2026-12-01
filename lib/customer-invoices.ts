@@ -45,6 +45,12 @@ export type CustomerInvoice = {
   onlinePaymentMethod?: string | null; // "us_bank_account" or "card"
   onlinePaymentAt?: string | null;
   onlinePaymentError?: string | null;
+  // Tracking
+  sentMethod?: "payvio_email" | "own_email" | "other" | null;
+  viewCount?: number;
+  lastViewedAt?: string | null;
+  paidMethod?: "recorded" | "online" | "bank_match" | null;
+  paidBankTxnId?: string | null;
 };
 
 export type InvoiceTotals = {
@@ -188,8 +194,28 @@ export function invoiceTimeline(inv: CustomerInvoice): TimelineStep[] {
   }
   return [
     { key: "created", label: "Invoice created", at: inv.createdAt, done: true },
-    { key: "sent", label: "Invoice sent", at: inv.sentAt, detail: inv.sentTo, done: !!inv.sentAt },
-    { key: "viewed", label: "Client viewed it", at: inv.viewedAt, done: !!inv.viewedAt },
+    {
+      key: "sent",
+      label: "Invoice sent",
+      at: inv.sentAt,
+      detail: [
+        inv.sentTo ? `To ${inv.sentTo}` : null,
+        inv.sentMethod === "payvio_email" ? "emailed by Payvio" : inv.sentMethod === "own_email" ? "from your email" : inv.sentMethod === "other" ? "marked sent by hand" : null,
+      ]
+        .filter(Boolean)
+        .join(", "),
+      done: !!inv.sentAt,
+    },
+    {
+      key: "viewed",
+      label: "Client viewed it",
+      at: inv.viewedAt,
+      detail:
+        inv.viewCount && inv.viewCount > 1
+          ? `Opened ${inv.viewCount} times${inv.lastViewedAt ? `, last ${new Date(inv.lastViewedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" })}` : ""}`
+          : null,
+      done: !!inv.viewedAt,
+    },
     ...(inv.onlinePaymentStatus && inv.onlinePaymentStatus !== "succeeded"
       ? [
           {
@@ -205,14 +231,25 @@ export function invoiceTimeline(inv: CustomerInvoice): TimelineStep[] {
       key: "paid",
       label: inv.onlinePaymentStatus === "succeeded" ? "Paid online" : "Paid",
       at: inv.paidAt,
-      detail: inv.onlinePaymentStatus === "succeeded" ? (inv.onlinePaymentMethod === "card" ? "By card" : inv.onlinePaymentMethod === "us_bank_account" ? "By bank transfer" : null) : null,
+      detail:
+        inv.onlinePaymentStatus === "succeeded"
+          ? inv.onlinePaymentMethod === "card"
+            ? "By card"
+            : inv.onlinePaymentMethod === "us_bank_account"
+              ? "By bank transfer"
+              : null
+          : inv.paidMethod === "bank_match"
+            ? "Matched to a deposit in your bank"
+            : inv.paidMethod === "recorded"
+              ? "Recorded by hand"
+              : null,
       done: inv.status === "paid",
     },
   ];
 }
 
 /** Display status, including "Overdue" for sent invoices past their due date. */
-export function displayStatus(inv: Pick<CustomerInvoice, "status" | "dueDate"> & Partial<Pick<CustomerInvoice, "onlinePaymentStatus">>, today: string): {
+export function displayStatus(inv: Pick<CustomerInvoice, "status" | "dueDate"> & Partial<Pick<CustomerInvoice, "onlinePaymentStatus" | "viewedAt">>, today: string): {
   label: string;
   tone: "neutral" | "primary" | "success" | "danger";
 } {
@@ -220,8 +257,8 @@ export function displayStatus(inv: Pick<CustomerInvoice, "status" | "dueDate"> &
   if (inv.status === "paid") return { label: "Paid", tone: "success" };
   if (inv.status === "void") return { label: "Void", tone: "neutral" };
   if (inv.onlinePaymentStatus === "processing") return { label: "Payment processing", tone: "primary" };
-  if (inv.dueDate && inv.dueDate < today) return { label: "Overdue", tone: "danger" };
-  return { label: "Sent", tone: "primary" };
+  if (inv.dueDate && inv.dueDate < today) return { label: inv.viewedAt ? "Overdue, viewed" : "Overdue", tone: "danger" };
+  return { label: inv.viewedAt ? "Viewed" : "Sent", tone: "primary" };
 }
 
 export function isValidEmail(s: string | null | undefined): boolean {

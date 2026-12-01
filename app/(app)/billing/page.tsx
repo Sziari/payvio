@@ -5,6 +5,8 @@ import { addDays, formatDate, todayISO } from "@/lib/dates";
 import { invoiceLabel, invoiceTotals } from "@/lib/customer-invoices";
 import { paymentMethodLabel } from "@/config/payments";
 import { refreshClearingPayments, stripeConfigured } from "@/lib/payments/stripe";
+import { matchDeposits } from "@/lib/payment-match";
+import { PaymentFound } from "@/components/billing/payment-found";
 import { formatMoney } from "@/lib/money";
 import { Badge, Card, EmptyState, PageHeader, Table, Td, Th, buttonVariants } from "@/components/ui";
 import { CustomerInvoiceTable } from "@/components/billing/invoice-table";
@@ -30,7 +32,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       // Show what we know
     }
   }
-  const [invoices, jobs] = await Promise.all([repo.listCustomerInvoices(), repo.listJobs()]);
+  const [invoices, jobs, txns] = await Promise.all([repo.listCustomerInvoices(), repo.listJobs(), repo.listBankTransactions(300)]);
   const jobNames = new Map(jobs.map((j) => [j.id, j.name]));
   const today = todayISO();
   const due = (i: (typeof invoices)[number]) => invoiceTotals(i).amountDueCents;
@@ -49,11 +51,15 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       inv: i,
       date: i.status === "paid" ? (i.paidAt ?? "") : (i.onlinePaymentAt ?? "").slice(0, 10),
       amount: i.status === "paid" ? (i.paidAmountCents ?? due(i)) : due(i),
-      how: i.onlinePaymentStatus ? `Online, ${paymentMethodLabel(i.onlinePaymentMethod)}` : "Recorded by hand",
+      how: i.onlinePaymentStatus ? `Online, ${paymentMethodLabel(i.onlinePaymentMethod)}` : i.paidMethod === "bank_match" ? "Matched to bank deposit" : "Recorded by hand",
       state: i.status === "paid" ? "Received" : i.onlinePaymentStatus === "failed" ? "Failed" : "Clearing",
     }))
     .sort((a, b) => b.date.localeCompare(a.date));
   const clearing = payments.filter((p) => p.state === "Clearing");
+  // Deposits in the bank feed that look like client payments
+  const usedTxns = new Set(invoices.map((i) => i.paidBankTxnId).filter((x): x is string => !!x));
+  const found = matchDeposits(invoices, txns, usedTxns);
+  const byInvoice = new Map(invoices.map((i) => [i.id, i]));
 
   const rows = invoices.filter((i) =>
     tab.key === "all" ? true : tab.key === "open" ? i.status === "sent" : i.status === tab.key,
@@ -102,6 +108,24 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           </Card>
         ))}
       </div>
+      {found.length > 0 && (
+        <div className="mb-6 space-y-2">
+          {found.map((m) => {
+            const inv = byInvoice.get(m.invoiceId)!;
+            return (
+              <PaymentFound
+                key={m.invoiceId}
+                invoiceId={m.invoiceId}
+                txnId={m.txn.id}
+                date={m.txn.date}
+                name={m.txn.name}
+                amountCents={m.amountCents}
+                label={`Invoice ${invoiceLabel(inv.number)} to ${inv.billToName} looks paid`}
+              />
+            );
+          })}
+        </div>
+      )}
       <div className="mb-3 flex gap-1 overflow-x-auto">
         {TABS.map((t) => (
           <Link

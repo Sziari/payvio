@@ -1,6 +1,16 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { CompanyPatch, NewInvoice, NewJob, NewPayment, NewRecurring, Repo } from "@/lib/data/repo";
+import type {
+  CompanyPatch,
+  CustomerInvoiceEvents,
+  NewCustomerInvoice,
+  NewInvoice,
+  NewJob,
+  NewPayment,
+  NewRecurring,
+  Repo,
+} from "@/lib/data/repo";
+import type { CustomerInvoice } from "@/lib/customer-invoices";
 import type {
   BankAccount,
   BankTransaction,
@@ -45,7 +55,15 @@ export const map = {
   }),
   payment: (r: Row): ExpectedPayment => ({
     id: r.id, jobId: r.job_id, customer: r.customer, amountCents: num(r.amount_cents),
-    expectedDate: r.expected_date, received: r.received, note: r.note,
+    expectedDate: r.expected_date, received: r.received, note: r.note, customerInvoiceId: r.customer_invoice_id ?? null,
+  }),
+  customerInvoice: (r: Row): CustomerInvoice => ({
+    id: r.id, jobId: r.job_id, number: Number(r.number), status: r.status,
+    billToName: r.bill_to_name, billToEmail: r.bill_to_email, billToAddress: r.bill_to_address,
+    issueDate: r.issue_date, dueDate: r.due_date, poNumber: r.po_number, lineItems: r.line_items ?? [],
+    taxCents: num(r.tax_cents), retentionPercent: Number(r.retention_percent ?? 0), notes: r.notes,
+    publicToken: r.public_token, sentAt: r.sent_at, sentTo: r.sent_to, viewedAt: r.viewed_at,
+    paidAt: r.paid_at, paidAmountCents: numOrNull(r.paid_amount_cents), voidedAt: r.voided_at, createdAt: r.created_at,
   }),
   recurring: (r: Row): RecurringCost => ({
     id: r.id, name: r.name, category: r.category, amountCents: num(r.amount_cents),
@@ -81,6 +99,11 @@ const COLUMN: Record<string, string> = {
   scheduledDate: "scheduled_date", paidAt: "paid_at", qboBillId: "qbo_bill_id",
   amountCents: "amount_cents", expectedDate: "expected_date", received: "received", note: "note",
   category: "category", frequency: "frequency", nextDate: "next_date", active: "active",
+  customerInvoiceId: "customer_invoice_id",
+  billToName: "bill_to_name", billToEmail: "bill_to_email", billToAddress: "bill_to_address",
+  issueDate: "issue_date", poNumber: "po_number", retentionPercent: "retention_percent",
+  publicToken: "public_token", sentAt: "sent_at", sentTo: "sent_to", viewedAt: "viewed_at",
+  paidAmountCents: "paid_amount_cents", voidedAt: "voided_at",
 };
 
 export function toColumns(patch: Record<string, unknown>): Row {
@@ -275,6 +298,61 @@ export class SupabaseRepo implements Repo {
     check(
       await this.from("bank_accounts").update({ include_in_cash: include }).eq("company_id", this.companyId).eq("id", id),
     );
+  }
+  async listCustomerInvoices() {
+    const rows = check(
+      await this.from("customer_invoices").select("*").eq("company_id", this.companyId).order("number", { ascending: false }),
+    );
+    return rows.map(map.customerInvoice);
+  }
+  async getCustomerInvoice(id: string) {
+    const r = check(
+      await this.from("customer_invoices").select("*").eq("company_id", this.companyId).eq("id", id).maybeSingle(),
+    );
+    return r ? map.customerInvoice(r) : null;
+  }
+  async createCustomerInvoice(input: NewCustomerInvoice) {
+    // Next number for this company; retry once if two people create one at the same moment
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const last = check(
+        await this.from("customer_invoices").select("number").eq("company_id", this.companyId).order("number", { ascending: false }).limit(1),
+      );
+      const number = (last[0]?.number ?? 0) + 1;
+      const res = await this.from("customer_invoices")
+        .insert({ ...toColumns(input), company_id: this.companyId, number })
+        .select("*")
+        .single();
+      if (!res.error) return map.customerInvoice(res.data);
+      if (!/duplicate key/i.test(res.error.message)) throw new Error(res.error.message);
+    }
+    throw new Error("Couldn't pick an invoice number. Try again.");
+  }
+  async updateCustomerInvoice(id: string, patch: Partial<NewCustomerInvoice> & CustomerInvoiceEvents) {
+    check(
+      await this.from("customer_invoices")
+        .update({ ...toColumns(patch), updated_at: new Date().toISOString() })
+        .eq("company_id", this.companyId)
+        .eq("id", id),
+    );
+  }
+  async deleteCustomerInvoice(id: string) {
+    check(await this.from("customer_invoices").delete().eq("company_id", this.companyId).eq("id", id));
+  }
+  async upsertInvoicePayment(invoiceId: string, payment: Omit<NewPayment, "received">) {
+    const existing = check(
+      await this.from("expected_payments").select("id").eq("company_id", this.companyId).eq("customer_invoice_id", invoiceId).maybeSingle(),
+    );
+    const values = { ...toColumns({ ...payment, customerInvoiceId: invoiceId }), company_id: this.companyId };
+    if (existing) check(await this.from("expected_payments").update(values).eq("id", existing.id));
+    else check(await this.from("expected_payments").insert({ ...values, received: false }));
+  }
+  async setInvoicePaymentReceived(invoiceId: string, received: boolean) {
+    check(
+      await this.from("expected_payments").update({ received }).eq("company_id", this.companyId).eq("customer_invoice_id", invoiceId),
+    );
+  }
+  async removeInvoicePayment(invoiceId: string) {
+    check(await this.from("expected_payments").delete().eq("company_id", this.companyId).eq("customer_invoice_id", invoiceId));
   }
   async listInboundMessages(limit = 10) {
     const rows = check(

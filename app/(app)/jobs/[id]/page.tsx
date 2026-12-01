@@ -36,10 +36,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader
-        title={job.name}
-        description={[job.jobNumber && `Job #${job.jobNumber}`, job.customer, job.address, job.city]
-          .filter(Boolean)
-          .join(" · ")}
+        title="Overview"
+        description="Cost to date against the budget and contract."
         actions={
           <>
             <a href={`/api/jobs/${job.id}/export?format=csv`} className={buttonVariants({ variant: "outline" })}>

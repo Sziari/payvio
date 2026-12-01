@@ -13,6 +13,8 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 - ✅ Dashboard with drag-and-drop widgets
 - ✅ Bank connection (Plaid, test mode) and QuickBooks connection (built, keys needed)
 - ✅ Email-in invoices with guided Gmail/Outlook forwarding setup
+- ✅ Billing: create and send customer invoices (retention, PDF, client view link, sent/viewed/paid timeline); sent invoices feed the cash forecast
+- ✅ Job workspace: job details on the left, Overview / Invoices / Job details sections
 - ✅ "Get started" checklist for new customers
 - ✅ Home page, sign-in / create account page, Privacy Policy, Terms of Service
 - ✅ Security: company data walled off in the database; invoices changed only by the server after role checks
@@ -34,6 +36,7 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 ## Next: Paid launch
 
 - ⬜ Own domain (for example payvio.com) for the website, sign-in emails and invoice addresses
+- ⬜ Send customer invoices by email from Payvio (Postmark sender + POSTMARK_SERVER_TOKEN / POSTMARK_FROM_EMAIL); until then, users send the link/PDF from their own email
 - ⬜ Branded sign-up and password emails (custom email sender in Supabase)
 - ⬜ Billing: Stripe subscriptions, free trial, plan limits
 - ⬜ Pricing page

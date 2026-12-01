@@ -1,6 +1,17 @@
 import "server-only";
 import { buildSampleData } from "@/lib/data/sample";
-import type { CompanyPatch, NewInvoice, NewJob, NewPayment, NewRecurring, Repo } from "@/lib/data/repo";
+import type {
+  CompanyPatch,
+  CustomerInvoiceEvents,
+  NewCustomerInvoice,
+  NewInvoice,
+  NewJob,
+  NewPayment,
+  NewRecurring,
+  Repo,
+} from "@/lib/data/repo";
+import type { CustomerInvoice } from "@/lib/customer-invoices";
+import { addDays, todayISO } from "@/lib/dates";
 import type {
   BankAccount,
   BankTransaction,
@@ -29,6 +40,7 @@ export type DemoStore = {
   accounts: (BankAccount & { plaidAccountId: string })[];
   transactions: (BankTransaction & { plaidTransactionId: string })[];
   files: Map<string, { bytes: Uint8Array; mime: string }>;
+  customerInvoices: CustomerInvoice[];
 };
 
 export const DEMO_COMPANY_ID = "00000000-0000-4000-8000-000000000001";
@@ -60,7 +72,37 @@ function createStore(): DemoStore {
     accounts: [],
     transactions: [],
     files: new Map(),
+    customerInvoices: sampleCustomerInvoices(),
   };
+}
+
+function sampleCustomerInvoices(): CustomerInvoice[] {
+  const t = (d: number) => addDays(todayISO(), d);
+  const base = {
+    billToAddress: null, poNumber: null, taxCents: 0, notes: "Thank you for your business.",
+    sentTo: null, viewedAt: null, paidAt: null, paidAmountCents: null, voidedAt: null,
+  };
+  return [
+    {
+      ...base, id: "cinv-2", jobId: "job-vacaville", number: 2, status: "sent",
+      billToName: "Summit General Contractors", billToEmail: "ap@summitgc.example",
+      issueDate: t(-6), dueDate: t(24), poNumber: "SC-4471", retentionPercent: 10,
+      lineItems: [
+        { description: "Foundations and footings, 60% complete", quantity: 1, unitPriceCents: 4_800_000, amountCents: 4_800_000 },
+        { description: "Slab on grade, level 1", quantity: 1, unitPriceCents: 1_850_000, amountCents: 1_850_000 },
+      ],
+      publicToken: "demo-token-2", sentAt: new Date(Date.now() - 6 * 86_400_000).toISOString(), sentTo: "ap@summitgc.example",
+      viewedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), createdAt: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+    },
+    {
+      ...base, id: "cinv-1", jobId: "job-dixon", number: 1, status: "paid",
+      billToName: "Westbrook Builders", billToEmail: "billing@westbrook.example",
+      issueDate: "2026-04-30", dueDate: "2026-05-30", retentionPercent: 5,
+      lineItems: [{ description: "Warehouse slab, pour 1 of 3", quantity: 1, unitPriceCents: 3_800_000, amountCents: 3_800_000 }],
+      publicToken: "demo-token-1", sentAt: "2026-04-30T16:10:00Z", sentTo: "billing@westbrook.example",
+      viewedAt: "2026-05-01T15:02:00Z", paidAt: "2026-05-28", paidAmountCents: 3_610_000, createdAt: "2026-04-30T16:00:00Z",
+    },
+  ];
 }
 
 const g = globalThis as unknown as { __payvioDemo?: DemoStore };
@@ -171,6 +213,40 @@ export class DemoRepo implements Repo {
   async setAccountIncluded(id: string, include: boolean) {
     const a = this.s.accounts.find((x) => x.id === id);
     if (a) a.includeInCash = include;
+  }
+  async listCustomerInvoices() {
+    return clone(this.s.customerInvoices).sort((a, b) => b.number - a.number);
+  }
+  async getCustomerInvoice(id: string) {
+    return clone(this.s.customerInvoices.find((i) => i.id === id) ?? null);
+  }
+  async createCustomerInvoice(input: NewCustomerInvoice) {
+    const number = this.s.customerInvoices.reduce((m, i) => Math.max(m, i.number), 0) + 1;
+    const inv: CustomerInvoice = {
+      ...input, id: uid(), number, status: "draft", sentAt: null, sentTo: null, viewedAt: null,
+      paidAt: null, paidAmountCents: null, voidedAt: null, createdAt: new Date().toISOString(),
+    };
+    this.s.customerInvoices.push(inv);
+    return clone(inv);
+  }
+  async updateCustomerInvoice(id: string, patch: Partial<NewCustomerInvoice> & CustomerInvoiceEvents) {
+    const inv = this.s.customerInvoices.find((i) => i.id === id);
+    if (inv) Object.assign(inv, patch);
+  }
+  async deleteCustomerInvoice(id: string) {
+    this.s.customerInvoices = this.s.customerInvoices.filter((i) => i.id !== id || i.status !== "draft");
+  }
+  async upsertInvoicePayment(invoiceId: string, payment: Omit<NewPayment, "received">) {
+    const p = this.s.payments.find((x) => x.customerInvoiceId === invoiceId);
+    if (p) Object.assign(p, payment);
+    else this.s.payments.push({ ...payment, id: uid(), received: false, customerInvoiceId: invoiceId });
+  }
+  async setInvoicePaymentReceived(invoiceId: string, received: boolean) {
+    const p = this.s.payments.find((x) => x.customerInvoiceId === invoiceId);
+    if (p) p.received = received;
+  }
+  async removeInvoicePayment(invoiceId: string) {
+    this.s.payments = this.s.payments.filter((p) => p.customerInvoiceId !== invoiceId);
   }
   async listInboundMessages() {
     return []; // email-in needs Supabase; nothing in demo mode

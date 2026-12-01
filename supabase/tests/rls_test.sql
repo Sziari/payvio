@@ -83,6 +83,24 @@ do $$ begin
   if (select count(distinct inbound_slug) from public.companies) <> 1 then raise exception 'FAIL: visibility'; end if;
 end $$;
 
+-- Customer invoices (billing): private per company; sent invoices can't be deleted
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.customer_invoices (company_id, number, status, bill_to_name, public_token)
+  values (:'a_id', 1, 'sent', 'Summit GC', 'tok_aaaaaaaaaaaaaaaaaaaaaaaa');
+delete from public.customer_invoices where number = 1;
+do $$ begin
+  if (select count(*) from public.customer_invoices) <> 1 then raise exception 'FAIL: sent customer invoice was deleted'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+update public.customer_invoices set status = 'paid';
+do $$ begin
+  if (select count(*) from public.customer_invoices) <> 0 then raise exception 'FAIL: Bob sees Alice''s customer invoices'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  if (select status from public.customer_invoices limit 1) <> 'sent' then raise exception 'FAIL: Bob changed Alice''s customer invoice'; end if;
+end $$;
+
 -- Secrets table is never readable by signed-in users (no table permission at all)
 do $$ begin
   begin

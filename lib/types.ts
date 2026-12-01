@@ -82,6 +82,7 @@ export type ExpectedPayment = {
   expectedDate: string;
   received: boolean;
   note: string | null;
+  customerInvoiceId?: string | null; // set when created by sending a customer invoice
 };
 
 export type RecurringCost = {

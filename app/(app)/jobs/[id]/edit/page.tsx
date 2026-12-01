@@ -10,7 +10,7 @@ export default async function EditJobPage({ params }: { params: Promise<{ id: st
   if (!job) notFound();
   return (
     <>
-      <PageHeader title={`Edit ${job.name}`} />
+      <PageHeader title="Job details" description="Name, number, address, client, contract and budgets." />
       <JobForm job={job} />
     </>
   );

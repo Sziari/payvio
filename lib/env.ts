@@ -17,6 +17,9 @@ export function setupStatus() {
     quickbooks: !!process.env.INTUIT_CLIENT_ID && !!process.env.INTUIT_CLIENT_SECRET,
     quickbooksEnv: (process.env.INTUIT_ENVIRONMENT || "sandbox") as "sandbox" | "production",
     encryption: !!process.env.TOKEN_ENCRYPTION_KEY || isDemo,
+    stripe: !!process.env.STRIPE_SECRET_KEY,
+    stripeMode: (process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") ? "live" : "test") as "test" | "live",
+    stripeWebhook: !!process.env.STRIPE_WEBHOOK_SECRET,
     inboundEmail:
       !!process.env.INBOUND_EMAIL_SECRET && (!!process.env.INBOUND_EMAIL_ADDRESS || !!process.env.INBOUND_EMAIL_DOMAIN),
   };

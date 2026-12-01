@@ -1,0 +1,50 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import Stripe from "stripe";
+import { allowedMethods, paymentUpdateFromEvent } from "@/lib/payments/online";
+import { displayStatus, invoiceTimeline, type CustomerInvoice } from "@/lib/customer-invoices";
+
+describe("online payments", () => {
+  it("always offers bank transfer; cards only up to the limit", () => {
+    expect(allowedMethods(500_000)).toEqual(["us_bank_account", "card"]);
+    expect(allowedMethods(5_000_000)).toEqual(["us_bank_account"]);
+  });
+
+  it("maps Stripe checkout events to invoice updates", () => {
+    const base = { invoiceId: "inv", companyId: "co", amountCents: 1_000_000 };
+    expect(paymentUpdateFromEvent({ type: "checkout.session.completed", paymentStatus: "paid", ...base })?.outcome).toBe("succeeded");
+    // Bank transfers: the checkout completes first, the money clears days later
+    expect(paymentUpdateFromEvent({ type: "checkout.session.completed", paymentStatus: "unpaid", ...base })?.outcome).toBe("processing");
+    expect(paymentUpdateFromEvent({ type: "checkout.session.async_payment_succeeded", paymentStatus: "paid", ...base })?.outcome).toBe("succeeded");
+    expect(paymentUpdateFromEvent({ type: "checkout.session.async_payment_failed", paymentStatus: "unpaid", ...base })?.outcome).toBe("failed");
+    // Not one of ours (no invoice metadata) or another event type: ignored
+    expect(paymentUpdateFromEvent({ type: "checkout.session.completed", paymentStatus: "paid", ...base, invoiceId: null })).toBeNull();
+    expect(paymentUpdateFromEvent({ type: "payment_intent.created", paymentStatus: null, ...base })).toBeNull();
+  });
+
+  it("shows a clearing bank payment on the invoice", () => {
+    const inv = {
+      id: "i", jobId: "j", number: 7, status: "sent", billToName: "Summit", billToEmail: null, billToAddress: null, issueDate: "2026-11-01",
+      dueDate: "2026-11-15", poNumber: null, lineItems: [], taxCents: 0, retentionPercent: 0, notes: null, publicToken: "t",
+      sentAt: "2026-11-01T00:00:00Z", sentTo: null, viewedAt: null, paidAt: null, paidAmountCents: null, voidedAt: null,
+      createdAt: "2026-11-01T00:00:00Z", onlinePaymentStatus: "processing", onlinePaymentMethod: "us_bank_account", onlinePaymentAt: "2026-11-20T00:00:00Z",
+    } as CustomerInvoice;
+    expect(displayStatus(inv, "2026-12-01").label).toBe("Payment processing"); // not "Overdue"
+    expect(invoiceTimeline(inv).find((s) => s.key === "paying")?.label).toBe("Client started an online payment");
+  });
+});
+
+describe("Stripe webhook signature", () => {
+  beforeAll(() => {
+    process.env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_test_secret";
+  });
+  it("accepts events signed by Stripe and rejects anything else", async () => {
+    const { verifyWebhook } = await import("@/lib/payments/stripe");
+    const payload = JSON.stringify({ id: "evt_1", object: "event", type: "checkout.session.completed", data: { object: {} } });
+    const good = new Stripe("sk_test_dummy").webhooks.generateTestHeaderString({ payload, secret: "whsec_test_secret" });
+    expect(verifyWebhook(payload, good).type).toBe("checkout.session.completed");
+    const forged = new Stripe("sk_test_dummy").webhooks.generateTestHeaderString({ payload, secret: "whsec_wrong" });
+    expect(() => verifyWebhook(payload, forged)).toThrow();
+    expect(() => verifyWebhook(payload, null)).toThrow();
+  });
+});

@@ -11,6 +11,17 @@ import { cn } from "@/lib/utils";
 import { qboImportVendors, qboPushBills, saveAccountMapping } from "./actions";
 import { ActionButton, DisconnectButton, IncludeToggle, PlaidConnectButton, SyncBankButton } from "./connect-buttons";
 import { MappingForm } from "./mapping-form";
+import { openStripeDashboard, startStripeSetup } from "./payments-actions";
+import { accountStatus, stripeConfigured } from "@/lib/payments/stripe";
+import { paymentsConfig } from "@/config/payments";
+
+const STRIPE_MESSAGES: Record<string, { tone: "success" | "danger" | "accent"; text: string }> = {
+  return: { tone: "accent", text: "Welcome back from Stripe. If anything is still missing, press Finish setup." },
+  refresh: { tone: "accent", text: "That Stripe link expired. Press the button again to continue." },
+  failed: { tone: "danger", text: "Stripe didn't respond. Please try again in a minute." },
+  "not-configured": { tone: "accent", text: "Online payments aren't switched on yet. See the steps below." },
+  "not-allowed": { tone: "danger", text: "Only the owner or office manager can set up online payments." },
+};
 
 const QBO_MESSAGES: Record<string, { tone: "success" | "danger" | "accent"; text: string }> = {
   connected: { tone: "success", text: "QuickBooks is connected." },
@@ -35,8 +46,8 @@ function Env({ children }: { children: React.ReactNode }) {
   return <code className="rounded bg-surface-2 px-1.5 py-0.5 text-xs">{children}</code>;
 }
 
-export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ qbo?: string }> }) {
-  const { qbo: qboParam } = await searchParams;
+export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ qbo?: string; stripe?: string }> }) {
+  const { qbo: qboParam, stripe: stripeParam } = await searchParams;
   const { repo, user } = await requireContext();
   const setup = setupStatus();
   const canManage = ["owner", "office_manager"].includes(user.role);
@@ -61,9 +72,31 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
   }
   const qboMsg = qboParam ? QBO_MESSAGES[qboParam] : null;
 
+  // Online payments: refresh the company's Stripe status until it's ready (Stripe finishes checks in the background)
+  let stripeReady = !!company.stripeChargesEnabled;
+  let stripeSubmitted = !!company.stripeDetailsSubmitted;
+  if (stripeConfigured() && company.stripeAccountId && !stripeReady) {
+    try {
+      const st = await accountStatus(company.stripeAccountId);
+      if (st.chargesEnabled !== stripeReady || st.detailsSubmitted !== stripeSubmitted) {
+        await repo.updateCompany({ stripeChargesEnabled: st.chargesEnabled, stripeDetailsSubmitted: st.detailsSubmitted });
+      }
+      stripeReady = st.chargesEnabled;
+      stripeSubmitted = st.detailsSubmitted;
+    } catch {
+      // Stripe unreachable: show what we last knew
+    }
+  }
+  const stripeMsg = stripeParam ? STRIPE_MESSAGES[stripeParam] : null;
+
   return (
     <>
       <PageHeader title="Connections" description="Connect your bank and QuickBooks so you don't have to type numbers twice." />
+      {stripeMsg && (
+        <Notice tone={stripeReady && stripeParam === "return" ? "success" : stripeMsg.tone} className="mb-4">
+          {stripeReady && stripeParam === "return" ? "Online payments are on. Clients can now pay your invoices from the link." : stripeMsg.text}
+        </Notice>
+      )}
       {qboMsg && (
         <Notice tone={qboMsg.tone} className="mb-4">
           {qboMsg.text}
@@ -172,6 +205,84 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             </div>
           </Card>
         )}
+
+        {/* ---------------- Online payments ---------------- */}
+        <Card>
+          <CardHeader
+            title={
+              <span className="flex items-center gap-2">
+                Get paid online
+                {setup.stripe && setup.stripeMode === "test" && <Badge tone="accent">Test mode</Badge>}
+                {stripeReady && <Badge tone="success">On</Badge>}
+              </span>
+            }
+            description="Clients pay your invoices from the link with a bank transfer (or a card for smaller amounts). The money goes to your bank, and the invoice marks itself paid."
+          />
+          <div className="space-y-3 p-4 text-sm">
+            {!setup.stripe ? (
+              <div className="space-y-2">
+                <p>Online payments go through Stripe, which checks each business and sends the money to its bank. To turn it on (one time, for all of Payvio):</p>
+                <ol className="list-decimal space-y-1 pl-5">
+                  <li>
+                    Create a Stripe account at{" "}
+                    <a href="https://dashboard.stripe.com/register" target="_blank" className="underline">
+                      dashboard.stripe.com
+                    </a>{" "}
+                    and turn on <strong>Connect</strong> (choose platform / marketplace, Express accounts).
+                  </li>
+                  <li>
+                    In Stripe, open Developers → API keys and copy the <strong>Secret key</strong> (starts with <Env>sk_test_</Env> while testing).
+                  </li>
+                  <li>
+                    In Vercel → Settings → Environment Variables, add <Env>STRIPE_SECRET_KEY</Env>. Never paste it in chat or email.
+                  </li>
+                  <li>
+                    In Stripe, add a webhook to <Env>https://YOUR-SITE/api/stripe/webhook</Env> for the events <Env>checkout.session.completed</Env>,{" "}
+                    <Env>checkout.session.async_payment_succeeded</Env> and <Env>checkout.session.async_payment_failed</Env>, then add its signing secret
+                    as <Env>STRIPE_WEBHOOK_SECRET</Env>.
+                  </li>
+                  <li>Redeploy. A &quot;Set up online payments&quot; button appears here.</li>
+                </ol>
+              </div>
+            ) : stripeReady ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-success" /> Clients can pay your invoices online. Bank transfers always; cards up to{" "}
+                  {formatMoney(paymentsConfig.cardMaxCents)}.
+                </p>
+                {canManage && (
+                  <form action={openStripeDashboard}>
+                    <Button variant="outline" size="sm">
+                      Payouts and bank account <ExternalLink />
+                    </Button>
+                  </form>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p>
+                  {company.stripeAccountId
+                    ? stripeSubmitted
+                      ? "Stripe is checking your details. This usually takes a few minutes; refresh this page to check."
+                      : "Stripe needs a few more details (business info and the bank account to pay you)."
+                    : "Takes about 10 minutes. Stripe asks for your business details, the owner's info and the bank account where you want to get paid."}
+                </p>
+                {canManage ? (
+                  <form action={startStripeSetup}>
+                    <Button>{company.stripeAccountId ? "Finish setup" : "Set up online payments"}</Button>
+                  </form>
+                ) : (
+                  <Button disabled>Set up online payments</Button>
+                )}
+                {!setup.stripeWebhook && (
+                  <Notice tone="accent">
+                    The Stripe webhook isn&apos;t set yet (<Env>STRIPE_WEBHOOK_SECRET</Env>), so payments won&apos;t mark invoices paid by themselves.
+                  </Notice>
+                )}
+              </div>
+            )}
+          </div>
+        </Card>
 
         {/* ---------------- QuickBooks ---------------- */}
         {features.quickbooksSync && (
@@ -291,6 +402,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             </Step>
             <Step done={setup.plaid}>Bank connections: Plaid keys (above)</Step>
             <Step done={setup.quickbooks}>QuickBooks: Intuit keys (above)</Step>
+            <Step done={setup.stripe && setup.stripeWebhook}>Online payments: Stripe keys and webhook (above)</Step>
             <Step done={setup.inboundEmail}>
               Email-in invoices: <Env>INBOUND_EMAIL_ADDRESS</Env> (Postmark inbound address) or <Env>INBOUND_EMAIL_DOMAIN</Env>, plus{" "}
               <Env>INBOUND_EMAIL_SECRET</Env>

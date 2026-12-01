@@ -40,6 +40,11 @@ export type CustomerInvoice = {
   paidAmountCents: number | null;
   voidedAt: string | null;
   createdAt: string;
+  // Online payment (Stripe). Bank transfers show "processing" for a few days before they succeed.
+  onlinePaymentStatus?: "processing" | "succeeded" | "failed" | null;
+  onlinePaymentMethod?: string | null; // "us_bank_account" or "card"
+  onlinePaymentAt?: string | null;
+  onlinePaymentError?: string | null;
 };
 
 export type InvoiceTotals = {
@@ -185,18 +190,36 @@ export function invoiceTimeline(inv: CustomerInvoice): TimelineStep[] {
     { key: "created", label: "Invoice created", at: inv.createdAt, done: true },
     { key: "sent", label: "Invoice sent", at: inv.sentAt, detail: inv.sentTo, done: !!inv.sentAt },
     { key: "viewed", label: "Client viewed it", at: inv.viewedAt, done: !!inv.viewedAt },
-    { key: "paid", label: "Paid", at: inv.paidAt, done: inv.status === "paid" },
+    ...(inv.onlinePaymentStatus && inv.onlinePaymentStatus !== "succeeded"
+      ? [
+          {
+            key: "paying",
+            label: inv.onlinePaymentStatus === "failed" ? "Online payment failed" : "Client started an online payment",
+            at: inv.onlinePaymentAt ?? null,
+            detail: inv.onlinePaymentStatus === "failed" ? inv.onlinePaymentError : inv.onlinePaymentMethod === "us_bank_account" ? "Bank transfer, clearing (about 4 business days)" : null,
+            done: true,
+          },
+        ]
+      : []),
+    {
+      key: "paid",
+      label: inv.onlinePaymentStatus === "succeeded" ? "Paid online" : "Paid",
+      at: inv.paidAt,
+      detail: inv.onlinePaymentStatus === "succeeded" ? (inv.onlinePaymentMethod === "card" ? "By card" : inv.onlinePaymentMethod === "us_bank_account" ? "By bank transfer" : null) : null,
+      done: inv.status === "paid",
+    },
   ];
 }
 
 /** Display status, including "Overdue" for sent invoices past their due date. */
-export function displayStatus(inv: Pick<CustomerInvoice, "status" | "dueDate">, today: string): {
+export function displayStatus(inv: Pick<CustomerInvoice, "status" | "dueDate"> & Partial<Pick<CustomerInvoice, "onlinePaymentStatus">>, today: string): {
   label: string;
   tone: "neutral" | "primary" | "success" | "danger";
 } {
   if (inv.status === "draft") return { label: "Draft", tone: "neutral" };
   if (inv.status === "paid") return { label: "Paid", tone: "success" };
   if (inv.status === "void") return { label: "Void", tone: "neutral" };
+  if (inv.onlinePaymentStatus === "processing") return { label: "Payment processing", tone: "primary" };
   if (inv.dueDate && inv.dueDate < today) return { label: "Overdue", tone: "danger" };
   return { label: "Sent", tone: "primary" };
 }

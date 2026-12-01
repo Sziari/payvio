@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { ChevronDown, Plus } from "lucide-react";
 import { requireContext } from "@/lib/data/context";
-import { addDays, todayISO } from "@/lib/dates";
-import { invoiceTotals } from "@/lib/customer-invoices";
+import { addDays, formatDate, todayISO } from "@/lib/dates";
+import { invoiceLabel, invoiceTotals } from "@/lib/customer-invoices";
+import { paymentMethodLabel } from "@/config/payments";
 import { formatMoney } from "@/lib/money";
-import { Card, EmptyState, PageHeader, buttonVariants } from "@/components/ui";
+import { Badge, Card, EmptyState, PageHeader, Table, Td, Th, buttonVariants } from "@/components/ui";
 import { CustomerInvoiceTable } from "@/components/billing/invoice-table";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,7 @@ const TABS = [
   { key: "open", label: "Waiting to be paid" },
   { key: "draft", label: "Drafts" },
   { key: "paid", label: "Paid" },
+  { key: "payments", label: "Payments" },
   { key: "all", label: "All" },
 ] as const;
 
@@ -31,6 +33,19 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     .filter((i) => i.status === "sent" || i.status === "paid")
     .reduce((s, i) => s + invoiceTotals(i).retentionCents, 0);
 
+  // Every payment: received (online or recorded by hand), online bank transfers still clearing, and failed attempts
+  const payments = invoices
+    .filter((i) => i.status === "paid" || (i.status === "sent" && i.onlinePaymentStatus))
+    .map((i) => ({
+      inv: i,
+      date: i.status === "paid" ? (i.paidAt ?? "") : (i.onlinePaymentAt ?? "").slice(0, 10),
+      amount: i.status === "paid" ? (i.paidAmountCents ?? due(i)) : due(i),
+      how: i.onlinePaymentStatus ? `Online, ${paymentMethodLabel(i.onlinePaymentMethod)}` : "Recorded by hand",
+      state: i.status === "paid" ? "Received" : i.onlinePaymentStatus === "failed" ? "Failed" : "Clearing",
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const clearing = payments.filter((p) => p.state === "Clearing");
+
   const rows = invoices.filter((i) =>
     tab.key === "all" ? true : tab.key === "open" ? i.status === "sent" : i.status === tab.key,
   );
@@ -39,7 +54,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     { label: "Waiting to be paid", value: formatMoney(open.reduce((s, i) => s + due(i), 0)), sub: `${open.length} invoice${open.length === 1 ? "" : "s"}` },
     { label: "Overdue", value: formatMoney(overdue.reduce((s, i) => s + due(i), 0)), sub: `${overdue.length} invoice${overdue.length === 1 ? "" : "s"}`, danger: overdue.length > 0 },
     { label: "Paid, last 30 days", value: formatMoney(paid30.reduce((s, i) => s + (i.paidAmountCents ?? due(i)), 0)) },
-    { label: "Retention held by clients", value: formatMoney(retention) },
+    clearing.length
+      ? { label: "Online payments clearing", value: formatMoney(clearing.reduce((t, p) => t + p.amount, 0)), sub: "Bank transfers, ~4 business days" }
+      : { label: "Retention held by clients", value: formatMoney(retention) },
   ];
   const activeJobs = jobs.filter((j) => !j.archived);
 
@@ -91,7 +108,44 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         ))}
       </div>
       <Card className="overflow-hidden">
-        {rows.length === 0 ? (
+        {tab.key === "payments" ? (
+          payments.length === 0 ? (
+            <EmptyState title="No payments yet">Payments appear here when a client pays online, or when you record a payment on an invoice.</EmptyState>
+          ) : (
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Date</Th>
+                  <Th>Client</Th>
+                  <Th>Invoice</Th>
+                  <Th className="hidden md:table-cell">Job</Th>
+                  <Th className="hidden sm:table-cell">How</Th>
+                  <Th>Status</Th>
+                  <Th className="text-right">Amount</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {payments.map((p) => (
+                  <tr key={p.inv.id} className="hover:bg-surface-2/50">
+                    <Td className="whitespace-nowrap">{formatDate(p.date)}</Td>
+                    <Td>{p.inv.billToName}</Td>
+                    <Td>
+                      <Link href={`/jobs/${p.inv.jobId}/invoices/${p.inv.id}`} className="font-semibold hover:underline">
+                        {invoiceLabel(p.inv.number)}
+                      </Link>
+                    </Td>
+                    <Td className="hidden md:table-cell">{p.inv.jobId ? jobNames.get(p.inv.jobId) : "-"}</Td>
+                    <Td className="hidden sm:table-cell">{p.how}</Td>
+                    <Td>
+                      <Badge tone={p.state === "Received" ? "success" : p.state === "Failed" ? "danger" : "primary"}>{p.state}</Badge>
+                    </Td>
+                    <Td className="tabular text-right font-semibold">{formatMoney(p.amount)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )
+        ) : rows.length === 0 ? (
           <EmptyState title={invoices.length === 0 ? "No invoices yet" : "Nothing here"}>
             {invoices.length === 0 && "Open a job and choose Invoices → New invoice, or use the New invoice button above."}
           </EmptyState>

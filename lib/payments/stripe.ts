@@ -1,0 +1,152 @@
+import "server-only";
+import Stripe from "stripe";
+import { paymentsConfig } from "@/config/payments";
+import { appUrl } from "@/lib/env";
+import { invoiceLabel, invoiceTotals, type CustomerInvoice } from "@/lib/customer-invoices";
+import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { todayISO } from "@/lib/dates";
+import { allowedMethods, platformFeeCents, paymentUpdateFromEvent, type PaymentUpdate } from "./online";
+import type { Company, Job } from "@/lib/types";
+
+// Stripe Connect: Payvio is the platform; each company has its own Stripe (Express) account and bank.
+// Money from a client goes to that company's account and on to its bank. Payvio never holds it.
+
+let client: Stripe | null = null;
+export function stripeConfigured(): boolean {
+  return !!process.env.STRIPE_SECRET_KEY;
+}
+export function stripe(): Stripe {
+  if (!process.env.STRIPE_SECRET_KEY) throw new Error("Online payments aren't set up yet (STRIPE_SECRET_KEY is missing).");
+  client ??= new Stripe(process.env.STRIPE_SECRET_KEY.trim(), { appInfo: { name: "Payvio" } });
+  return client;
+}
+
+/** Create the company's Stripe account if needed, and return the link to Stripe's setup screens. */
+export async function onboardingLink(company: Company, email: string | null): Promise<{ url: string; accountId: string }> {
+  let accountId = company.stripeAccountId ?? null;
+  if (!accountId) {
+    const account = await stripe().accounts.create({
+      type: "express",
+      country: "US",
+      email: company.email ?? email ?? undefined,
+      business_type: "company",
+      business_profile: { name: company.name, mcc: paymentsConfig.merchantCategoryCode, product_description: "Construction subcontracting services" },
+      capabilities: { card_payments: { requested: true }, transfers: { requested: true }, us_bank_account_ach_payments: { requested: true } },
+      metadata: { payvio_company_id: company.id },
+    });
+    accountId = account.id;
+  }
+  const link = await stripe().accountLinks.create({
+    account: accountId,
+    type: "account_onboarding",
+    refresh_url: `${appUrl()}/settings/connections?stripe=refresh`,
+    return_url: `${appUrl()}/settings/connections?stripe=return`,
+  });
+  return { url: link.url, accountId };
+}
+
+/** Is the account ready to take payments? */
+export async function accountStatus(accountId: string): Promise<{ chargesEnabled: boolean; detailsSubmitted: boolean }> {
+  const a = await stripe().accounts.retrieve(accountId);
+  return { chargesEnabled: !!a.charges_enabled, detailsSubmitted: !!a.details_submitted };
+}
+
+export async function dashboardLink(accountId: string): Promise<string> {
+  return (await stripe().accounts.createLoginLink(accountId)).url;
+}
+
+/** A Stripe Checkout page for paying one invoice. The client goes there from "Pay now". */
+export async function checkoutForInvoice(inv: CustomerInvoice, company: Company, job: Job | null, companyId: string): Promise<string> {
+  if (!company.stripeAccountId || !company.stripeChargesEnabled) throw new Error("This company can't take online payments yet.");
+  const amount = invoiceTotals(inv).amountDueCents;
+  if (amount < 50) throw new Error("Nothing to pay on this invoice.");
+  const methods = allowedMethods(amount);
+  const fee = platformFeeCents(amount);
+  const label = `Invoice ${invoiceLabel(inv.number)} from ${company.name}`;
+  const metadata = { invoice_id: inv.id, company_id: companyId };
+  const session = await stripe().checkout.sessions.create({
+    mode: "payment",
+    payment_method_types: methods,
+    ...(methods.includes("us_bank_account") ? { payment_method_options: { us_bank_account: { verification_method: "automatic" } } } : {}),
+    line_items: [
+      {
+        quantity: 1,
+        price_data: { currency: "usd", unit_amount: amount, product_data: { name: label, ...(job ? { description: job.name } : {}) } },
+      },
+    ],
+    ...(inv.billToEmail ? { customer_email: inv.billToEmail } : {}),
+    payment_intent_data: {
+      on_behalf_of: company.stripeAccountId,
+      transfer_data: { destination: company.stripeAccountId },
+      ...(fee > 0 ? { application_fee_amount: fee } : {}),
+      description: label,
+      metadata,
+    },
+    metadata,
+    success_url: `${appUrl()}/i/${inv.publicToken}?paid=1`,
+    cancel_url: `${appUrl()}/i/${inv.publicToken}`,
+  });
+  if (!session.url) throw new Error("Stripe didn't return a payment page.");
+  return session.url;
+}
+
+/** Check Stripe's signature and turn the webhook into an event. Throws if it isn't really from Stripe. */
+export function verifyWebhook(rawBody: string, signature: string | null): Stripe.Event {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  if (!secret) throw new Error("STRIPE_WEBHOOK_SECRET is missing.");
+  if (!signature) throw new Error("No Stripe signature.");
+  return stripe().webhooks.constructEvent(rawBody, signature, secret);
+}
+
+/** Apply a payment event to the invoice (and the cash forecast). Safe to run twice. */
+export async function applyPaymentUpdate(u: PaymentUpdate, method: string | null, paymentIntentId: string | null): Promise<void> {
+  const db = createSupabaseAdmin();
+  const { data: inv } = await db.from("customer_invoices").select("id, status").eq("id", u.invoiceId).eq("company_id", u.companyId).maybeSingle();
+  if (!inv || inv.status === "void") return;
+  const now = new Date().toISOString();
+  const online = { online_payment_method: method, stripe_payment_intent_id: paymentIntentId, updated_at: now };
+  if (u.outcome === "succeeded") {
+    if (inv.status === "paid") return;
+    await db
+      .from("customer_invoices")
+      .update({ ...online, status: "paid", paid_at: todayISO(), paid_amount_cents: u.amountCents, online_payment_status: "succeeded", online_payment_at: now, online_payment_error: null })
+      .eq("id", u.invoiceId)
+      .eq("company_id", u.companyId);
+    await db.from("expected_payments").update({ received: true }).eq("customer_invoice_id", u.invoiceId).eq("company_id", u.companyId);
+  } else if (u.outcome === "processing") {
+    if (inv.status === "paid") return;
+    await db.from("customer_invoices").update({ ...online, online_payment_status: "processing", online_payment_at: now, online_payment_error: null }).eq("id", u.invoiceId).eq("company_id", u.companyId);
+  } else {
+    await db
+      .from("customer_invoices")
+      .update({ ...online, online_payment_status: "failed", online_payment_at: now, online_payment_error: "The bank transfer didn't go through." })
+      .eq("id", u.invoiceId)
+      .eq("company_id", u.companyId);
+  }
+}
+
+export async function handleStripeEvent(event: Stripe.Event): Promise<string> {
+  if (!event.type.startsWith("checkout.session.")) return "ignored";
+  const s = event.data.object as Stripe.Checkout.Session;
+  const update = paymentUpdateFromEvent({
+    type: event.type,
+    paymentStatus: s.payment_status ?? null,
+    invoiceId: s.metadata?.invoice_id ?? null,
+    companyId: s.metadata?.company_id ?? null,
+    amountCents: s.amount_total ?? null,
+  });
+  if (!update) return "ignored";
+  // How they paid (bank or card), for the invoice timeline
+  let method: string | null = null;
+  const piId = typeof s.payment_intent === "string" ? s.payment_intent : (s.payment_intent?.id ?? null);
+  if (piId) {
+    try {
+      const pi = await stripe().paymentIntents.retrieve(piId, { expand: ["payment_method"] });
+      method = typeof pi.payment_method === "object" && pi.payment_method ? pi.payment_method.type : null;
+    } catch {
+      // Not important enough to fail the webhook
+    }
+  }
+  await applyPaymentUpdate(update, method, piId);
+  return update.outcome;
+}

@@ -27,6 +27,8 @@ export async function GET() {
     aiReading: setup.anthropic,
     bank: setup.plaid ? setup.plaidEnv : false,
     quickbooks: setup.quickbooks ? setup.quickbooksEnv : false,
+    onlinePayments: setup.stripe ? setup.stripeMode : false,
+    paymentWebhook: setup.stripeWebhook,
     tokenEncryption: !!process.env.TOKEN_ENCRYPTION_KEY,
   };
   return NextResponse.json(body, { status: body.ok ? 200 : 503 });

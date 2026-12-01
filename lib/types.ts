@@ -21,6 +21,10 @@ export type Company = {
   defaultInvoiceMemo: string | null;
   defaultPaymentTermsDays: number | null; // due date = invoice date + this
   defaultRetentionPercent: number | null;
+  // Online payments (Stripe Connect)
+  stripeAccountId?: string | null;
+  stripeChargesEnabled?: boolean;
+  stripeDetailsSubmitted?: boolean;
 };
 
 export type Member = { userId: string; email: string | null; role: Role };

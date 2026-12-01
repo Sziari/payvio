@@ -29,6 +29,7 @@ describe("database column mapping", () => {
       name: "", address: null, city: null, state: null, phone: null, startingCashCents: 0, minCashCents: 0, qboExpenseAccounts: {},
       logoPath: null, email: null, showEmailOnDocuments: true, address2: null, zip: null, licenseNumber: null,
       defaultInvoiceMemo: null, defaultPaymentTermsDays: null, defaultRetentionPercent: null,
+      stripeAccountId: null, stripeChargesEnabled: false, stripeDetailsSubmitted: false,
     };
     expect(() => toColumns(company)).not.toThrow();
   });

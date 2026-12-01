@@ -49,6 +49,7 @@ export const map = {
     defaultInvoiceMemo: r.default_invoice_memo ?? null,
     defaultPaymentTermsDays: r.default_payment_terms_days ?? null,
     defaultRetentionPercent: r.default_retention_percent === null || r.default_retention_percent === undefined ? null : Number(r.default_retention_percent),
+    stripeAccountId: r.stripe_account_id ?? null, stripeChargesEnabled: !!r.stripe_charges_enabled, stripeDetailsSubmitted: !!r.stripe_details_submitted,
   }),
   client: (r: Row): Client => ({
     id: r.id, name: r.name, email: r.email, clientType: r.client_type, additionalEmails: r.additional_emails ?? [],
@@ -81,6 +82,8 @@ export const map = {
     taxCents: num(r.tax_cents), retentionPercent: Number(r.retention_percent ?? 0), notes: r.notes,
     publicToken: r.public_token, sentAt: r.sent_at, sentTo: r.sent_to, viewedAt: r.viewed_at,
     paidAt: r.paid_at, paidAmountCents: numOrNull(r.paid_amount_cents), voidedAt: r.voided_at, createdAt: r.created_at,
+    onlinePaymentStatus: r.online_payment_status ?? null, onlinePaymentMethod: r.online_payment_method ?? null,
+    onlinePaymentAt: r.online_payment_at ?? null, onlinePaymentError: r.online_payment_error ?? null,
   }),
   estimate: (r: Row): Estimate => ({
     id: r.id, jobId: r.job_id, number: Number(r.number), name: r.name, status: r.status, rows: r.rows ?? [],
@@ -120,7 +123,7 @@ const COLUMN: Record<string, string> = {
   startingCashCents: "starting_cash_cents", minCashCents: "min_cash_cents", qboExpenseAccounts: "qbo_expense_accounts", logoPath: "logo_path",
   email: "email", showEmailOnDocuments: "show_email_on_documents", address2: "address2", zip: "zip",
   licenseNumber: "license_number", defaultInvoiceMemo: "default_invoice_memo",
-  defaultPaymentTermsDays: "default_payment_terms_days", defaultRetentionPercent: "default_retention_percent",
+  defaultPaymentTermsDays: "default_payment_terms_days", defaultRetentionPercent: "default_retention_percent", stripeAccountId: "stripe_account_id", stripeChargesEnabled: "stripe_charges_enabled", stripeDetailsSubmitted: "stripe_details_submitted",
   clientType: "client_type", additionalEmails: "additional_emails", clientId: "client_id", scheduleOfValues: "schedule_of_values",
   jobNumber: "job_number", customer: "customer", contractCents: "contract_cents", budgets: "budgets", archived: "archived",
   qboVendorId: "qbo_vendor_id",

@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui";
 import { displayStatus, type CustomerInvoice } from "@/lib/customer-invoices";
 import { todayISO } from "@/lib/dates";
 
-export function CustomerInvoiceBadge({ invoice }: { invoice: Pick<CustomerInvoice, "status" | "dueDate"> }) {
+export function CustomerInvoiceBadge({ invoice }: { invoice: Pick<CustomerInvoice, "status" | "dueDate" | "onlinePaymentStatus"> }) {
   const s = displayStatus(invoice, todayISO());
   return (
     <Badge tone={s.tone} className="uppercase tracking-wide">

@@ -90,3 +90,23 @@ export function CashLineChart({
     </ResponsiveContainer>
   );
 }
+
+/** Billed vs costs per month (executive trends). */
+export function BilledVsCostChart({ data, height = 240 }: { data: { month: string; billedCents: number; costCents: number }[]; height?: number }) {
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <CartesianGrid vertical={false} stroke="var(--border)" />
+        <XAxis dataKey="month" tickFormatter={formatMonth} tick={axis} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={(v) => formatMoneyShort(v)} tick={axis} axisLine={false} tickLine={false} width={52} />
+        <Tooltip
+          contentStyle={tooltipStyle}
+          labelFormatter={(m) => formatMonth(String(m))}
+          formatter={(v, name) => [formatMoney(Number(v)), name === "billedCents" ? "Billed to clients" : "Supplier costs"]}
+        />
+        <Bar dataKey="billedCents" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        <Bar dataKey="costCents" fill="var(--brand-accent)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}

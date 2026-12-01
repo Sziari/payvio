@@ -113,13 +113,30 @@ describe("job matching", () => {
 });
 
 describe("duplicates", () => {
-  it("catches the same supplier + invoice number", () => {
-    const dup = findDuplicate(
-      { id: "new", vendorId: null, vendorName: "calportland", invoiceNumber: "0088-123" },
-      sample.invoices,
-    );
-    expect(dup?.id).toBe("inv-calportland-88123");
-    expect(findDuplicate({ id: "new", vendorId: null, vendorName: "Other Co", invoiceNumber: "88123" }, sample.invoices)).toBeNull();
+  const later = { createdAt: "2099-01-01T00:00:00Z", invoiceDate: null, totalCents: 0 };
+  it("catches the same supplier + invoice number (flags only the newer copy)", () => {
+    const dup = findDuplicate({ id: "new", vendorId: null, vendorName: "calportland", invoiceNumber: "0088-123", ...later }, sample.invoices);
+    expect(dup).toEqual({ id: "inv-calportland-88123", reason: "same-number" });
+    expect(findDuplicate({ id: "new", vendorId: null, vendorName: "Other Co", invoiceNumber: "88123", ...later }, sample.invoices)).toBeNull();
+    // The original is not flagged as a copy of the newer one
+    const original = sample.invoices.find((i) => i.id === "inv-calportland-88123")!;
+    expect(findDuplicate(original, [...sample.invoices, { ...original, id: "new", ...later }])).toBeNull();
+  });
+  it("catches the same amount and date even when the number was misread or missing", () => {
+    const original = sample.invoices.find((i) => i.id === "inv-calportland-88123")!;
+    const copy = { ...original, id: "copy", createdAt: "2099-01-01T00:00:00Z" };
+    expect(findDuplicate({ ...copy, invoiceNumber: "88l23" }, sample.invoices)?.reason).toBe("same-amount-date"); // AI misread 1 as l
+    expect(findDuplicate({ ...copy, invoiceNumber: null }, sample.invoices)?.reason).toBe("same-amount-date"); // number missing
+  });
+  it("does not flag a different invoice that happens to cost the same", () => {
+    const original = sample.invoices.find((i) => i.id === "inv-calportland-88123")!;
+    const other = { ...original, id: "other", createdAt: "2099-01-01T00:00:00Z", invoiceNumber: "99001" };
+    expect(findDuplicate(other, sample.invoices)).toBeNull();
+  });
+  it("stays quiet once someone says it's not a duplicate", () => {
+    const original = sample.invoices.find((i) => i.id === "inv-calportland-88123")!;
+    const copy = { ...original, id: "copy", createdAt: "2099-01-01T00:00:00Z", duplicateClearedAt: "2026-12-01T00:00:00Z" };
+    expect(findDuplicate(copy, sample.invoices)).toBeNull();
   });
 });
 

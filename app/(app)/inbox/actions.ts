@@ -1,5 +1,7 @@
 "use server";
 
+import { duplicateReasonText, findDuplicate } from "@/lib/duplicates";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -117,6 +119,22 @@ export async function saveInvoice(id: string, data: InvoiceFormData): Promise<Ac
   return { ok: true, message: resetApprovals ? "Saved. The amount changed, so approvals were reset." : "Saved." };
 }
 
+/** Stop before an invoice that looks like a copy is confirmed, scheduled or paid. */
+async function duplicateBlock(repo: Awaited<ReturnType<typeof loadInvoice>>["repo"], inv: Invoice): Promise<string | null> {
+  const dup = findDuplicate(inv, await repo.listInvoices());
+  if (!dup) return null;
+  const other = await repo.getInvoice(dup.id);
+  return `This looks like a duplicate of ${other?.vendorName ?? "another"} invoice #${other?.invoiceNumber ?? "?"} (${duplicateReasonText(dup.reason)}). Delete this copy, or press "Not a duplicate" first.`;
+}
+
+/** Someone checked: this is a separate invoice, not a copy. Recorded with their name. */
+export async function clearDuplicate(id: string): Promise<ActionResult> {
+  const { repo, user } = await loadInvoice(id);
+  await repo.updateInvoice(id, { duplicateClearedAt: new Date().toISOString(), duplicateClearedBy: user.fullName || user.email || "A teammate" });
+  refresh(id);
+  return { ok: true, message: "Marked as not a duplicate." };
+}
+
 /** A person checked the AI's work: the invoice now counts toward job cost. */
 export async function confirmInvoice(id: string, data: InvoiceFormData): Promise<ActionResult> {
   const { repo, user, inv } = await loadInvoice(id);
@@ -124,6 +142,8 @@ export async function confirmInvoice(id: string, data: InvoiceFormData): Promise
   if (typeof patch === "string") return { ok: false, error: patch };
   const check = checkConfirm({ jobId: patch.jobId ?? null, vendorName: patch.vendorName ?? null, totalCents: patch.totalCents! });
   if (!check.ok) return { ok: false, error: check.reason };
+  const dupError = await duplicateBlock(repo, { ...inv, ...patch } as Invoice);
+  if (dupError) return { ok: false, error: dupError };
 
   const approvals = inv.approvals;
   await repo.updateInvoice(id, {
@@ -164,6 +184,10 @@ export async function setInvoiceStatus(
     return { ok: false, error: "This invoice still needs approval." };
   }
   if (date && !isValidISODate(date)) return { ok: false, error: "Pick a valid date." };
+  if (status === "Scheduled" || status === "Paid") {
+    const dupError = await duplicateBlock(repo, inv);
+    if (dupError) return { ok: false, error: dupError };
+  }
   const patch: Partial<Invoice> = { status };
   if (status === "Scheduled") patch.scheduledDate = date ?? todayISO();
   if (status === "Paid") patch.paidAt = date ?? todayISO();

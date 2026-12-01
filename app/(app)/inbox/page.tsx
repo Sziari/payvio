@@ -6,7 +6,7 @@ import { requireContext } from "@/lib/data/context";
 import { INBOX_STATUSES, pendingApprovals } from "@/lib/approvals";
 import { expiringDiscounts } from "@/lib/calc";
 import { formatDate, todayISO } from "@/lib/dates";
-import { findDuplicate } from "@/lib/duplicates";
+import { duplicateReasonText, findDuplicate } from "@/lib/duplicates";
 import { setupStatus } from "@/lib/env";
 import { formatMoney } from "@/lib/money";
 import { Badge, Card, EmptyState, Notice, PageHeader, Table, Td, Th } from "@/components/ui";
@@ -40,6 +40,12 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const setup = setupStatus();
   const discounts = expiringDiscounts(invoices, invoiceWorkflow.earlyPayDiscountAlertDays);
   const today = todayISO();
+  // Possible duplicates still open (not paid, not disputed): the newer copy of each pair
+  const byId = new Map(invoices.map((i) => [i.id, i]));
+  const duplicates = invoices
+    .filter((i) => i.status !== "Paid" && i.status !== "Disputed")
+    .map((i) => ({ inv: i, match: findDuplicate(i, invoices) }))
+    .filter((d): d is { inv: Invoice; match: NonNullable<typeof d.match> } => !!d.match);
 
   return (
     <>
@@ -53,6 +59,30 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           </Link>
           ).
         </Notice>
+      )}
+
+      {duplicates.length > 0 && (
+        <div role="alert" className="mb-4 rounded-2xl border-2 border-danger/50 bg-danger/10 p-4">
+          <p className="flex items-center gap-2 font-semibold text-danger">
+            <AlertTriangle className="size-5" />
+            {duplicates.length === 1 ? "1 possible duplicate invoice" : `${duplicates.length} possible duplicate invoices`}:{" "}
+            {formatMoney(duplicates.reduce((t, d) => t + d.inv.totalCents, 0))} at risk of being paid twice
+          </p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {duplicates.slice(0, 8).map(({ inv, match }) => {
+              const original = byId.get(match.id);
+              return (
+                <li key={inv.id}>
+                  <Link href={`/inbox/${inv.id}`} className="font-semibold underline">
+                    {inv.vendorName ?? "Invoice"} #{inv.invoiceNumber ?? "(no number)"}, {formatMoney(inv.totalCents)}
+                  </Link>{" "}
+                  looks like a copy of #{original?.invoiceNumber ?? "(no number)"} from {formatDate(original?.invoiceDate)} ({duplicateReasonText(match.reason)}).
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-2 text-xs text-muted">Open each one to delete the copy or mark it &quot;Not a duplicate&quot;. They can&apos;t be paid until then.</p>
+        </div>
       )}
 
       {discounts.length > 0 && (

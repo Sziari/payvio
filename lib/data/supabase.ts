@@ -70,6 +70,7 @@ export const map = {
     status: r.status, approvals: r.approvals ?? [], fileName: r.file_name, fileMime: r.file_mime, filePath: r.file_path,
     source: r.source, extractionError: r.extraction_error, confirmedAt: r.confirmed_at,
     scheduledDate: r.scheduled_date, paidAt: r.paid_at, qboBillId: r.qbo_bill_id, createdAt: r.created_at,
+    duplicateClearedAt: r.duplicate_cleared_at ?? null, duplicateClearedBy: r.duplicate_cleared_by ?? null,
   }),
   payment: (r: Row): ExpectedPayment => ({
     id: r.id, jobId: r.job_id, customer: r.customer, amountCents: num(r.amount_cents),
@@ -134,7 +135,7 @@ const COLUMN: Record<string, string> = {
   discountDueDate: "discount_due_date", status: "status", approvals: "approvals", fileName: "file_name",
   fileMime: "file_mime", filePath: "file_path", source: "source", extraction: "extraction",
   extractionError: "extraction_error", confirmedAt: "confirmed_at", confirmedBy: "confirmed_by",
-  scheduledDate: "scheduled_date", paidAt: "paid_at", qboBillId: "qbo_bill_id",
+  scheduledDate: "scheduled_date", duplicateClearedAt: "duplicate_cleared_at", duplicateClearedBy: "duplicate_cleared_by", paidAt: "paid_at", qboBillId: "qbo_bill_id",
   amountCents: "amount_cents", expectedDate: "expected_date", received: "received", note: "note",
   category: "category", frequency: "frequency", nextDate: "next_date", active: "active",
   customerInvoiceId: "customer_invoice_id",

@@ -4,7 +4,8 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { requireContext } from "@/lib/data/context";
 import { canApproveStep, pendingApprovals } from "@/lib/approvals";
 import { formatDate } from "@/lib/dates";
-import { findDuplicate } from "@/lib/duplicates";
+import { duplicateReasonText, findDuplicate } from "@/lib/duplicates";
+import { DuplicateAlert } from "./duplicate-alert";
 import { formatMoney } from "@/lib/money";
 import { Card, CardHeader, Notice } from "@/components/ui";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -41,14 +42,25 @@ export default async function InvoiceReviewPage({ params }: { params: Promise<{ 
         </div>
       </div>
 
-      {dupInvoice && (
-        <Notice tone="danger" title="This may be a duplicate" className="mb-4">
-          {dupInvoice.vendorName} invoice #{dupInvoice.invoiceNumber} is already in {""}
-          <Link href={`/inbox/${dupInvoice.id}`} className="font-medium underline">
-            the system ({dupInvoice.status}, {formatMoney(dupInvoice.totalCents)})
-          </Link>
-          . Check before confirming so it isn&apos;t paid twice.
-        </Notice>
+      {dup && dupInvoice && (
+        <DuplicateAlert
+          id={inv.id}
+          reasonText={duplicateReasonText(dup.reason)}
+          canDelete={!inv.confirmedAt}
+          original={{
+            id: dupInvoice.id,
+            vendorName: dupInvoice.vendorName,
+            invoiceNumber: dupInvoice.invoiceNumber,
+            status: dupInvoice.status,
+            total: formatMoney(dupInvoice.totalCents),
+            date: formatDate(dupInvoice.invoiceDate),
+          }}
+        />
+      )}
+      {inv.duplicateClearedAt && (
+        <p className="mb-4 text-xs text-muted">
+          Checked for duplicates: not a duplicate ({inv.duplicateClearedBy}, {formatDate(inv.duplicateClearedAt.slice(0, 10))}).
+        </p>
       )}
       {inv.extractionError && !inv.confirmedAt && (
         <Notice className="mb-4" title="Please check this one by hand">

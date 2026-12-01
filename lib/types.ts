@@ -97,6 +97,8 @@ export type Invoice = {
   scheduledDate: string | null;
   paidAt: string | null;
   qboBillId: string | null;
+  duplicateClearedAt?: string | null; // someone checked it: not a duplicate
+  duplicateClearedBy?: string | null;
   createdAt: string;
 };
 

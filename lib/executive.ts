@@ -5,6 +5,7 @@ import { invoiceTotals, invoiceLabel, type CustomerInvoice } from "@/lib/custome
 import { buildForecast } from "@/lib/forecast";
 import { addDays, daysBetween, formatDate, monthKey, addMonths } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { findDuplicate } from "@/lib/duplicates";
 import type { ChangeOrder } from "@/lib/change-orders";
 import type { Estimate } from "@/lib/estimates";
 import type { BankAccount, Company, ExpectedPayment, Invoice, Job, RecurringCost } from "@/lib/types";
@@ -201,6 +202,13 @@ export function attention(i: ExecutiveInput, cash: ReturnType<typeof cashOutlook
   const soon = addDays(i.today, executiveConfig.estimateExpiryWarningDays);
   for (const e of i.estimates.filter((x) => x.status === "sent" && x.expiresOn && x.expiresOn >= i.today && x.expiresOn <= soon).slice(0, 2))
     out.push({ tone: "warning", text: `Estimate "${e.name}" (${fm(e.amountCents)}) expires ${formatDate(e.expiresOn)}. Follow up with the client.`, href: `/jobs/${e.jobId}/estimates/${e.id}` });
+  const dups = i.bills.filter((b) => b.status !== "Paid" && b.status !== "Disputed" && findDuplicate(b, i.bills));
+  if (dups.length)
+    out.push({
+      tone: "danger",
+      text: `${dups.length} possible duplicate supplier invoice${dups.length === 1 ? "" : "s"} (${fm(dups.reduce((t, b) => t + b.totalCents, 0))}). Check before anyone pays twice.`,
+      href: "/inbox",
+    });
   if (money.discountCount) out.push({ tone: "warning", text: `Save ${fm(money.discountSavingsCents)} by paying ${money.discountCount} bill${money.discountCount === 1 ? "" : "s"} early.`, href: "/inbox" });
   const overdueInv = i.invoices.filter((v) => v.status === "sent" && v.dueDate && v.dueDate < i.today && !v.viewedAt);
   if (overdueInv[0]) out.push({ tone: "warning", text: `Invoice ${invoiceLabel(overdueInv[0].number)} to ${overdueInv[0].billToName} is overdue and was never opened. Resend it.`, href: `/jobs/${overdueInv[0].jobId}/invoices/${overdueInv[0].id}` });

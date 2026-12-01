@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ArrowLeft, BookOpen, CheckCircle2, Circle, ExternalLink } from "lucide-react";
+import { BookOpen, CheckCircle2, Circle, ExternalLink } from "lucide-react";
 import { features } from "@/config/features";
 import { costTypes } from "@/config/workflows";
 import { requireContext } from "@/lib/data/context";
@@ -64,9 +63,6 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <Link href="/settings" className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-        <ArrowLeft className="size-4" /> Settings
-      </Link>
       <PageHeader title="Connections" description="Connect your bank and QuickBooks so you don't have to type numbers twice." />
       {qboMsg && (
         <Notice tone={qboMsg.tone} className="mb-4">

@@ -103,4 +103,4 @@ export type CustomerInvoiceEvents = Partial<
   Pick<CustomerInvoice, "status" | "sentAt" | "sentTo" | "viewedAt" | "paidAt" | "paidAmountCents" | "voidedAt">
 >;
 
-export type SessionUser = { id: string; email: string | null; role: Role };
+export type SessionUser = { id: string; email: string | null; role: Role; fullName?: string | null; phone?: string | null };

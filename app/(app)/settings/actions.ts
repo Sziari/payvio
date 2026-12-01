@@ -4,21 +4,12 @@ import { revalidatePath } from "next/cache";
 import { roles, type Role } from "@/config/workflows";
 import { requireContext } from "@/lib/data/context";
 import { buildSampleData } from "@/lib/data/sample";
+import { demoStore } from "@/lib/data/demo";
 import { appUrl } from "@/lib/env";
 import { createSupabaseAdmin, createSupabaseServer } from "@/lib/supabase/server";
+import { MAX_LOGO_BYTES, logoType, removeLogoFile, storeLogo } from "@/lib/company-logo";
 
 export type Result = { ok: true; message?: string } | { ok: false; error: string };
-
-export async function saveCompanyProfile(form: FormData): Promise<Result> {
-  const { repo, user } = await requireContext();
-  if (!["owner", "office_manager"].includes(user.role)) return { ok: false, error: "Only the owner or office manager can edit this." };
-  const text = (k: string) => String(form.get(k) ?? "").trim().slice(0, 200) || null;
-  const name = text("name");
-  if (!name) return { ok: false, error: "Company name can't be blank." };
-  await repo.updateCompany({ name, address: text("address"), city: text("city"), state: text("state"), phone: text("phone") });
-  revalidatePath("/", "layout");
-  return { ok: true, message: "Saved." };
-}
 
 /** Adds the sample jobs, invoices, payments and recurring costs to a live company (for trying things out). */
 export async function loadSampleData(): Promise<Result> {
@@ -120,4 +111,100 @@ export async function removeTeammate(userId: string): Promise<Result> {
   if (error) return { ok: false, error: error.message };
   revalidatePath("/settings");
   return { ok: true };
+}
+
+/** Upload or replace the company logo (PNG or JPG, up to 2 MB). */
+export async function uploadCompanyLogo(form: FormData): Promise<Result> {
+  const { repo, user } = await requireContext();
+  if (!["owner", "office_manager"].includes(user.role)) return { ok: false, error: "Only the owner or office manager can change the logo." };
+  const file = form.get("logo");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a logo file." };
+  if (file.size > MAX_LOGO_BYTES) return { ok: false, error: "That file is over 2 MB. Try a smaller version of your logo." };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const mime = logoType(bytes);
+  if (!mime) return { ok: false, error: "Please use a PNG or JPG file. (SVG and PDF logos can't go on invoices yet.)" };
+  const company = await repo.getCompany();
+  const path = await storeLogo(repo.companyId, bytes, mime);
+  await repo.updateCompany({ logoPath: path });
+  await removeLogoFile(company.logoPath);
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Logo saved. It now appears on your invoices." };
+}
+
+export async function removeCompanyLogo(): Promise<Result> {
+  const { repo, user } = await requireContext();
+  if (!["owner", "office_manager"].includes(user.role)) return { ok: false, error: "Only the owner or office manager can change the logo." };
+  const company = await repo.getCompany();
+  await repo.updateCompany({ logoPath: null });
+  await removeLogoFile(company.logoPath);
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Logo removed." };
+}
+
+export async function saveProfile(form: FormData): Promise<Result> {
+  const { repo } = await requireContext();
+  const fullName = String(form.get("fullName") ?? "").trim().slice(0, 100);
+  const phone = String(form.get("phone") ?? "").trim().slice(0, 40);
+  if (repo.mode === "demo") {
+    demoStore().profile = { fullName: fullName || null, phone: phone || null };
+  } else {
+    const db = await createSupabaseServer();
+    const { error } = await db.auth.updateUser({ data: { full_name: fullName || null, phone: phone || null } });
+    if (error) return { ok: false, error: error.message };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Saved." };
+}
+
+export type BusinessInput = {
+  name: string;
+  email: string;
+  showEmailOnDocuments: boolean;
+  address: string;
+  address2: string;
+  city: string;
+  state: string;
+  zip: string;
+  phone: string;
+  licenseNumber: string;
+  defaultInvoiceMemo: string;
+  defaultPaymentTermsDays: string;
+  defaultRetentionPercent: string;
+};
+
+export async function saveBusiness(input: BusinessInput): Promise<Result> {
+  const { repo, user } = await requireContext();
+  if (!["owner", "office_manager"].includes(user.role)) return { ok: false, error: "Only the owner or office manager can edit this." };
+  const t = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "") || null;
+  const name = t(input.name);
+  if (!name) return { ok: false, error: "Business name can't be blank." };
+  const email = t(input.email);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, error: "The business email doesn't look right." };
+  const terms = t(input.defaultPaymentTermsDays, 4);
+  const termsDays = terms === null ? null : Number(terms);
+  if (termsDays !== null && (!Number.isInteger(termsDays) || termsDays < 0 || termsDays > 365)) {
+    return { ok: false, error: "Payment terms should be a number of days, 0 to 365." };
+  }
+  const ret = t(input.defaultRetentionPercent, 6);
+  const retention = ret === null ? null : Number(ret.replace("%", ""));
+  if (retention !== null && (!Number.isFinite(retention) || retention < 0 || retention > 50)) {
+    return { ok: false, error: "Retention should be between 0 and 50%." };
+  }
+  await repo.updateCompany({
+    name,
+    email,
+    showEmailOnDocuments: input.showEmailOnDocuments !== false,
+    address: t(input.address),
+    address2: t(input.address2, 100),
+    city: t(input.city, 100),
+    state: t(input.state, 2)?.toUpperCase() ?? null,
+    zip: t(input.zip, 10),
+    phone: t(input.phone, 40),
+    licenseNumber: t(input.licenseNumber, 60),
+    defaultInvoiceMemo: t(input.defaultInvoiceMemo, 2000),
+    defaultPaymentTermsDays: termsDays,
+    defaultRetentionPercent: retention,
+  });
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Saved." };
 }

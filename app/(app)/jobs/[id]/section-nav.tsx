@@ -2,14 +2,30 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function JobSectionNav({ jobId, invoiceCount }: { jobId: string; invoiceCount: number }) {
+export function JobSectionNav({ jobId, invoiceCount, billCount }: { jobId: string; invoiceCount: number; billCount: number }) {
   const pathname = usePathname();
   const base = `/jobs/${jobId}`;
-  const items = [
+  const items: { href: string; label: string; sub?: string; icon?: React.ReactNode; count?: number; active: boolean }[] = [
     { href: base, label: "Overview", active: pathname === base },
-    { href: `${base}/invoices`, label: "Invoices", count: invoiceCount, active: pathname.startsWith(`${base}/invoices`) },
+    {
+      href: `${base}/bills`,
+      label: "Supplier bills",
+      sub: "Money out",
+      icon: <ArrowUpRight className="size-3.5 text-danger" />,
+      count: billCount,
+      active: pathname.startsWith(`${base}/bills`),
+    },
+    {
+      href: `${base}/invoices`,
+      label: "Customer invoices",
+      sub: "Money in",
+      icon: <ArrowDownLeft className="size-3.5 text-success" />,
+      count: invoiceCount,
+      active: pathname.startsWith(`${base}/invoices`),
+    },
     { href: `${base}/edit`, label: "Job details", active: pathname === `${base}/edit` },
   ];
   return (
@@ -23,7 +39,14 @@ export function JobSectionNav({ jobId, invoiceCount }: { jobId: string; invoiceC
             i.active && "bg-surface-2 font-semibold text-text",
           )}
         >
-          {i.label}
+          <span>
+            {i.label}
+            {i.sub && (
+              <span className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted">
+                {i.icon} {i.sub}
+              </span>
+            )}
+          </span>
           {i.count ? <span className="ml-2 rounded-full bg-surface px-2 text-xs text-muted ring-1 ring-border">{i.count}</span> : null}
         </Link>
       ))}

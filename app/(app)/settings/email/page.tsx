@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Mail, Send } from "lucide-react";
+import { Mail, Send } from "lucide-react";
 import { brand } from "@/config/brand";
 import { requireContext } from "@/lib/data/context";
 import { detectMailProvider } from "@/lib/email-provider";
@@ -67,11 +67,7 @@ export default async function EmailSetupPage({ searchParams }: { searchParams: P
   const detected = await detectMailProvider(user.email);
   const provider: MailProvider = chosen === "google" || chosen === "microsoft" || chosen === "other" ? chosen : detected;
 
-  const back = (
-    <Link href="/inbox" className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-text">
-      <ArrowLeft className="size-4" /> AP Inbox
-    </Link>
-  );
+  const back = null;
 
   if (!address) {
     return (

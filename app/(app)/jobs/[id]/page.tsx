@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, FileText, Pencil } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Download, Pencil } from "lucide-react";
 import { costTypes } from "@/config/workflows";
 import { requireContext } from "@/lib/data/context";
-import { costByAllMonths, costByVendor, isCosted, jobCostSummary } from "@/lib/calc";
-import { formatDate } from "@/lib/dates";
+import { costByAllMonths, costByVendor, jobCostSummary } from "@/lib/calc";
+import { invoiceTotals } from "@/lib/customer-invoices";
 import { formatMoney } from "@/lib/money";
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, Td, Th, buttonVariants } from "@/components/ui";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { BudgetBar } from "@/components/budget-bar";
 import { MonthlyBarChart } from "@/components/charts";
 import { ArchiveButton } from "./archive-button";
@@ -15,7 +14,7 @@ import { ArchiveButton } from "./archive-button";
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { repo } = await requireContext();
-  const [job, invoices] = await Promise.all([repo.getJob(id), repo.listInvoices()]);
+  const [job, invoices, customerInvoices] = await Promise.all([repo.getJob(id), repo.listInvoices(), repo.listCustomerInvoices()]);
   if (!job) notFound();
 
   const summary = jobCostSummary(job, invoices);
@@ -25,6 +24,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const vendors = costByVendor(invoices, job.id);
   const months = costByAllMonths(invoices, job.id);
   const remaining = job.contractCents - summary.totalCents;
+  const billedCents = customerInvoices
+    .filter((i) => i.jobId === job.id && (i.status === "sent" || i.status === "paid"))
+    .reduce((t, i) => t + invoiceTotals(i).totalCents, 0);
 
   const tiles = [
     { label: "Contract", value: formatMoney(job.contractCents) },
@@ -132,63 +134,22 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         </div>
       </Card>
 
-      <Card>
-        <CardHeader title="Invoices" description="Every invoice tagged to this job, with its original file." />
-        {jobInvoices.length === 0 ? (
-          <EmptyState title="No invoices yet">Upload invoices in the AP Inbox and pick this job.</EmptyState>
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Date</Th>
-                <Th>Supplier</Th>
-                <Th>Invoice #</Th>
-                <Th className="hidden sm:table-cell">Cost type</Th>
-                <Th>Status</Th>
-                <Th className="text-right">Total</Th>
-                <Th>File</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {jobInvoices.map((inv) => (
-                <tr key={inv.id} className={isCosted(inv) ? "" : "text-muted"}>
-                  <Td className="whitespace-nowrap">{formatDate(inv.invoiceDate)}</Td>
-                  <Td>
-                    <Link href={`/inbox/${inv.id}`} className="hover:underline">
-                      {inv.vendorName ?? "Unknown"}
-                    </Link>
-                    {inv.isFinanceCharge && (
-                      <Badge tone="danger" className="ml-2">
-                        Finance charge
-                      </Badge>
-                    )}
-                    {inv.isCreditMemo && (
-                      <Badge tone="success" className="ml-2">
-                        Credit
-                      </Badge>
-                    )}
-                  </Td>
-                  <Td>{inv.invoiceNumber ?? "-"}</Td>
-                  <Td className="hidden sm:table-cell">{inv.costType ?? "-"}</Td>
-                  <Td>
-                    <StatusBadge status={inv.status} />
-                  </Td>
-                  <Td className="tabular text-right">{formatMoney(inv.totalCents)}</Td>
-                  <Td>
-                    {inv.filePath ? (
-                      <a href={`/api/invoices/${inv.id}/file`} target="_blank" className="inline-flex items-center gap-1 hover:underline">
-                        <FileText className="size-4" /> View
-                      </a>
-                    ) : (
-                      <span className="text-xs text-muted">Sample</span>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-      </Card>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Link href={`/jobs/${job.id}/bills`} className="block">
+          <Card className="p-5 transition hover:bg-surface-2">
+            <p className="flex items-center gap-1.5 text-sm text-muted"><ArrowUpRight className="size-4 text-danger" /> Supplier bills (money out)</p>
+            <p className="tabular mt-1 text-xl font-bold tracking-tight">{formatMoney(summary.totalCents)}</p>
+            <p className="mt-0.5 text-xs text-muted">{jobInvoices.length} bill{jobInvoices.length === 1 ? "" : "s"} from suppliers. View all &rarr;</p>
+          </Card>
+        </Link>
+        <Link href={`/jobs/${job.id}/invoices`} className="block">
+          <Card className="p-5 transition hover:bg-surface-2">
+            <p className="flex items-center gap-1.5 text-sm text-muted"><ArrowDownLeft className="size-4 text-success" /> Customer invoices (money in)</p>
+            <p className="tabular mt-1 text-xl font-bold tracking-tight">{formatMoney(billedCents)}</p>
+            <p className="mt-0.5 text-xs text-muted">Billed to {job.customer || "the client"} so far. View all &rarr;</p>
+          </Card>
+        </Link>
+      </div>
     </>
   );
 }

@@ -8,7 +8,7 @@ import { InvoiceEditor } from "../invoice-editor";
 export default async function NewInvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { repo } = await requireContext();
-  const [job, all] = await Promise.all([repo.getJob(id), repo.listCustomerInvoices()]);
+  const [job, all, company] = await Promise.all([repo.getJob(id), repo.listCustomerInvoices(), repo.getCompany()]);
   if (!job) notFound();
   // Reuse what was on this job's (or this client's) last invoice
   const last =
@@ -28,11 +28,15 @@ export default async function NewInvoicePage({ params }: { params: Promise<{ id:
           billToEmail: last?.billToEmail ?? "",
           billToAddress: last?.billToAddress ?? "",
           issueDate: today,
-          dueDate: addDays(today, 30),
+          dueDate: addDays(today, company.defaultPaymentTermsDays ?? 30),
           poNumber: last?.poNumber ?? "",
           tax: "",
-          retentionPercent: last ? String(last.retentionPercent || "") : "",
-          notes: last?.notes ?? "",
+          retentionPercent: last
+            ? String(last.retentionPercent || "")
+            : company.defaultRetentionPercent
+              ? String(company.defaultRetentionPercent)
+              : "",
+          notes: last?.notes ?? company.defaultInvoiceMemo ?? "",
           lines: [{ description: "", quantity: "1", unitPrice: "" }],
         }}
       />

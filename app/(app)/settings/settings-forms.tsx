@@ -4,8 +4,14 @@ import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 import { Badge, Button, Field, Input, Notice, Select } from "@/components/ui";
 import type { Role } from "@/config/workflows";
-import type { Company, Member } from "@/lib/types";
-import { changeRole, inviteTeammate, loadSampleData, removeTeammate, saveCompanyProfile, type Result } from "./actions";
+import type { Member } from "@/lib/types";
+import {
+  changeRole,
+  inviteTeammate,
+  loadSampleData,
+  removeTeammate,
+  type Result,
+} from "./actions";
 
 const ROLE_LABEL: Record<string, string> = {
   owner: "Owner",
@@ -24,35 +30,6 @@ function useResult() {
     </Notice>
   );
   return { pending, run, notice };
-}
-
-export function CompanyForm({ company, disabled }: { company: Company; disabled: boolean }) {
-  const { pending, run, notice } = useResult();
-  return (
-    <form action={(fd) => run(() => saveCompanyProfile(fd))} className="grid gap-4 p-4 sm:grid-cols-2">
-      <Field label="Company name" className="sm:col-span-2">
-        <Input name="name" defaultValue={company.name} disabled={disabled} required />
-      </Field>
-      <Field label="Address" className="sm:col-span-2">
-        <Input name="address" defaultValue={company.address ?? ""} disabled={disabled} />
-      </Field>
-      <Field label="City">
-        <Input name="city" defaultValue={company.city ?? ""} disabled={disabled} />
-      </Field>
-      <Field label="State">
-        <Input name="state" defaultValue={company.state ?? ""} disabled={disabled} />
-      </Field>
-      <Field label="Phone">
-        <Input name="phone" type="tel" defaultValue={company.phone ?? ""} disabled={disabled} />
-      </Field>
-      <div className="flex items-end">
-        <Button variant="outline" disabled={pending || disabled}>
-          Save
-        </Button>
-      </div>
-      <div className="sm:col-span-2">{notice}</div>
-    </form>
-  );
 }
 
 export function TeamRow({ member, isMe, canEdit, roles }: { member: Member; isMe: boolean; canEdit: boolean; roles: Role[] }) {

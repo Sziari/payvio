@@ -8,6 +8,8 @@ import { invoiceLabel, invoiceTotals } from "@/lib/customer-invoices";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { buttonVariants } from "@/components/ui";
+import { logoUrl } from "@/lib/company-logo";
+import { businessLines } from "@/lib/invoices/customer-pdf";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Invoice", robots: { index: false, follow: false } };
@@ -34,9 +36,14 @@ export default async function ClientInvoicePage({ params }: { params: Promise<{ 
         <div className="rounded-2xl border border-border bg-surface p-6 shadow-card sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
+              {company.logoPath && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logoUrl(company.id, company.logoPath)!} alt={company.name} className="mb-3 max-h-14 max-w-[200px] object-contain" />
+              )}
               <p className="text-lg font-bold">{company.name}</p>
-              <p className="text-sm text-muted">{[company.address, company.city, company.state].filter(Boolean).join(", ")}</p>
-              {company.phone && <p className="text-sm text-muted">{company.phone}</p>}
+              {businessLines(company).map((l) => (
+                <p key={l} className="text-sm text-muted">{l}</p>
+              ))}
             </div>
             <div className="text-right">
               <p className="text-sm text-muted">Invoice {invoiceLabel(inv.number)}</p>

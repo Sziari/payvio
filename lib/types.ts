@@ -12,6 +12,15 @@ export type Company = {
   startingCashCents: number; // manual cash on hand until a bank is connected
   minCashCents: number; // forecast warning threshold
   qboExpenseAccounts: Record<string, string>; // cost type -> QuickBooks account id ("default" key = fallback)
+  logoPath: string | null; // company logo in storage (PNG/JPG), or null
+  email: string | null;
+  showEmailOnDocuments: boolean;
+  address2: string | null; // apt / suite / unit
+  zip: string | null;
+  licenseNumber: string | null; // e.g. CSLB license #
+  defaultInvoiceMemo: string | null;
+  defaultPaymentTermsDays: number | null; // due date = invoice date + this
+  defaultRetentionPercent: number | null;
 };
 
 export type Member = { userId: string; email: string | null; role: Role };

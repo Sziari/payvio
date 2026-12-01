@@ -100,7 +100,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       key: "company",
       title: "Add your company details",
       detail: "Address and phone, for your records and reports.",
-      href: "/settings",
+      href: "/settings/business",
       done: !!company.address && !!company.city,
     },
     {
@@ -146,7 +146,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <TodaySummary
-        greetingName={firstNameFromEmail(user.email) ?? company.name}
+        greetingName={user.fullName?.trim().split(/\s+/)[0] || firstNameFromEmail(user.email) || company.name}
         cashCents={data.kpis.cashOnHand}
         weeksOfPayroll={data.kpis.weeksOfPayroll}
         inboxCount={data.inboxCount}

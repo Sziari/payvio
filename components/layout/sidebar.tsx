@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 export function Sidebar({
   items,
   companyName,
+  companyLogo,
   userEmail,
   inboxCount,
   darkModeEnabled,
@@ -19,6 +20,7 @@ export function Sidebar({
 }: {
   items: NavItem[];
   companyName: string;
+  companyLogo?: string | null;
   userEmail: string | null;
   inboxCount: number;
   darkModeEnabled: boolean;
@@ -63,9 +65,14 @@ export function Sidebar({
   const footer = (
     <div className="m-3 rounded-2xl border border-border bg-surface-2/70 p-3 text-xs text-muted">
       <div className="flex items-center gap-2.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-white">
-          {companyName.slice(0, 1).toUpperCase()}
-        </span>
+        {companyLogo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={companyLogo} alt="" className="size-8 shrink-0 rounded-lg border border-border bg-white object-contain p-0.5" />
+        ) : (
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-white">
+            {companyName.slice(0, 1).toUpperCase()}
+          </span>
+        )}
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold text-text">{companyName}</span>
           {userEmail && <span className="block truncate">{userEmail}</span>}

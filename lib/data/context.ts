@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { isDemo } from "@/lib/env";
-import { DEMO_USER, DemoRepo } from "@/lib/data/demo";
+import { DEMO_USER, DemoRepo, demoStore } from "@/lib/data/demo";
 import { SupabaseRepo } from "@/lib/data/supabase";
 import { createSupabaseAdmin, createSupabaseServer } from "@/lib/supabase/server";
 import type { Repo, SessionUser } from "@/lib/data/repo";
@@ -16,7 +16,7 @@ export type AppContext = { repo: Repo; user: SessionUser };
 export const loadContext = cache(async (): Promise<
   AppContext | { repo: null; user: { id: string; email: string | null } | null }
 > => {
-  if (isDemo) return { repo: new DemoRepo(), user: DEMO_USER };
+  if (isDemo) return { repo: new DemoRepo(), user: { ...DEMO_USER, ...demoStore().profile } };
 
   const db = await createSupabaseServer();
   const {
@@ -42,7 +42,13 @@ export const loadContext = cache(async (): Promise<
       membership.company_id,
       process.env.INVOICE_WRITES_VIA_SERVER === "true" ? createSupabaseAdmin() : db,
     ),
-    user: { id: user.id, email: user.email ?? null, role: membership.role },
+    user: {
+      id: user.id,
+      email: user.email ?? null,
+      role: membership.role,
+      fullName: (user.user_metadata?.full_name as string | undefined) ?? null,
+      phone: (user.user_metadata?.phone as string | undefined) ?? null,
+    },
   };
 });
 

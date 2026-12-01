@@ -14,7 +14,8 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 - ✅ Bank connection (Plaid, test mode) and QuickBooks connection (built, keys needed)
 - ✅ Email-in invoices with guided Gmail/Outlook forwarding setup
 - ✅ Billing: create and send customer invoices (retention, PDF, client view link, sent/viewed/paid timeline); sent invoices feed the cash forecast
-- ✅ Job workspace: job details on the left, Overview / Invoices / Job details sections
+- ✅ Job workspace: job details on the left, Overview / Supplier bills (money out) / Customer invoices (money in) / Job details
+- ✅ Settings: Profile, Business details with live invoice preview, company logo on invoices, invoice defaults (memo, payment terms, retention)
 - ✅ "Get started" checklist for new customers
 - ✅ Home page, sign-in / create account page, Privacy Policy, Terms of Service
 - ✅ Security: company data walled off in the database; invoices changed only by the server after role checks
@@ -48,6 +49,8 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 - ⬜ Company entity, business insurance (cyber liability), trademark check on "Payvio"
 
 ## Later: Grow
+
+- ⬜ Estimates and change orders, with their settings: default markup, terms and conditions, AI assistant rules, default attachments
 
 - ⬜ **Procore integration**
   - Connect a subcontractor's Procore login (OAuth); start as a private app, no Marketplace listing needed for the pilot

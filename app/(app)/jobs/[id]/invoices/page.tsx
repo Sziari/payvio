@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import { requireContext } from "@/lib/data/context";
 import { invoiceTotals } from "@/lib/customer-invoices";
 import { formatMoney } from "@/lib/money";
-import { Card, EmptyState, PageHeader, buttonVariants } from "@/components/ui";
+import { Badge, Card, EmptyState, PageHeader, buttonVariants } from "@/components/ui";
 import { CustomerInvoiceTable } from "@/components/billing/invoice-table";
 
 export default async function JobInvoicesPage({ params }: { params: Promise<{ id: string }> }) {
@@ -27,8 +27,12 @@ export default async function JobInvoicesPage({ params }: { params: Promise<{ id
   return (
     <>
       <PageHeader
-        title="Invoices"
-        description="What you've billed the client on this job."
+        title="Customer invoices"
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <Badge tone="success">Money in</Badge> Invoices you send {job?.customer || "the client"} for this job.
+          </span>
+        }
         actions={
           <Link href={`/jobs/${id}/invoices/new`} className={buttonVariants()}>
             <Plus /> New invoice

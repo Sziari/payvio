@@ -35,7 +35,12 @@ export const map = {
   company: (r: Row): Company => ({
     id: r.id, name: r.name, address: r.address, city: r.city, state: r.state, phone: r.phone,
     inboundSlug: r.inbound_slug, startingCashCents: num(r.starting_cash_cents), minCashCents: num(r.min_cash_cents),
-    qboExpenseAccounts: r.qbo_expense_accounts ?? {},
+    qboExpenseAccounts: r.qbo_expense_accounts ?? {}, logoPath: r.logo_path ?? null,
+    email: r.email ?? null, showEmailOnDocuments: r.show_email_on_documents ?? true, address2: r.address2 ?? null,
+    zip: r.zip ?? null, licenseNumber: r.license_number ?? null,
+    defaultInvoiceMemo: r.default_invoice_memo ?? null,
+    defaultPaymentTermsDays: r.default_payment_terms_days ?? null,
+    defaultRetentionPercent: r.default_retention_percent === null || r.default_retention_percent === undefined ? null : Number(r.default_retention_percent),
   }),
   job: (r: Row): Job => ({
     id: r.id, name: r.name, jobNumber: r.job_number, address: r.address, city: r.city, customer: r.customer,
@@ -86,7 +91,10 @@ export const map = {
 // camelCase patch -> snake_case columns
 const COLUMN: Record<string, string> = {
   name: "name", address: "address", city: "city", state: "state", phone: "phone",
-  startingCashCents: "starting_cash_cents", minCashCents: "min_cash_cents", qboExpenseAccounts: "qbo_expense_accounts",
+  startingCashCents: "starting_cash_cents", minCashCents: "min_cash_cents", qboExpenseAccounts: "qbo_expense_accounts", logoPath: "logo_path",
+  email: "email", showEmailOnDocuments: "show_email_on_documents", address2: "address2", zip: "zip",
+  licenseNumber: "license_number", defaultInvoiceMemo: "default_invoice_memo",
+  defaultPaymentTermsDays: "default_payment_terms_days", defaultRetentionPercent: "default_retention_percent",
   jobNumber: "job_number", customer: "customer", contractCents: "contract_cents", budgets: "budgets", archived: "archived",
   qboVendorId: "qbo_vendor_id",
   vendorId: "vendor_id", vendorName: "vendor_name", invoiceNumber: "invoice_number", invoiceDate: "invoice_date",

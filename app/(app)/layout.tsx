@@ -4,6 +4,7 @@ import { features } from "@/config/features";
 import { requireContext } from "@/lib/data/context";
 import { INBOX_STATUSES } from "@/lib/approvals";
 import { Sidebar } from "@/components/layout/sidebar";
+import { logoUrl } from "@/lib/company-logo";
 import { signOut } from "@/app/(auth)/actions";
 
 // Pages that only show when their feature switch in config/features.ts is on.
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar
         items={items}
         companyName={company.name}
+        companyLogo={logoUrl(company.id, company.logoPath)}
         userEmail={user.email}
         inboxCount={inboxCount}
         darkModeEnabled={features.darkMode}

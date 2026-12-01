@@ -3,6 +3,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { invoiceLabel, invoiceTotals, type CustomerInvoice } from "@/lib/customer-invoices";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { readLogo } from "@/lib/company-logo";
 import type { Company, Job } from "@/lib/types";
 
 // A clean, printable invoice PDF a GC's AP department can file.
@@ -37,6 +38,15 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
   return out;
 }
 
+/** Address, phone, email (if shown on documents) and license, one per line. */
+export function businessLines(c: Company): string[] {
+  const street = [c.address, c.address2].filter(Boolean).join(", ");
+  const city = [c.city, [c.state, c.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  return [street, city, c.phone, c.showEmailOnDocuments ? c.email : null, c.licenseNumber ? `License ${c.licenseNumber}` : null].filter(
+    Boolean,
+  ) as string[];
+}
+
 export async function renderCustomerInvoicePdf(inv: CustomerInvoice, company: Company, job: Job | null): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${clean(company.name)} invoice ${invoiceLabel(inv.number)}`);
@@ -58,11 +68,24 @@ export async function renderCustomerInvoicePdf(inv: CustomerInvoice, company: Co
   };
   const hr = (yy: number) => page.drawLine({ start: { x: M, y: yy }, end: { x: W - M, y: yy }, thickness: 0.75, color: LINE });
 
-  // Header: company on the left, INVOICE on the right
-  text(company.name, M, y, { size: 16, f: bold });
+  // Header: logo + company on the left, INVOICE on the right
   right("INVOICE", W - M, y, { size: 22, f: bold });
+  const logo = await readLogo(company.logoPath);
+  if (logo) {
+    try {
+      const img = logo.mime === "image/png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes);
+      const scale = Math.min(170 / img.width, 56 / img.height, 1);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      page.drawImage(img, { x: M, y: y + 14 - h, width: w, height: h });
+      y -= h + 4;
+    } catch {
+      // An unreadable image shouldn't stop the invoice; fall back to the name only
+    }
+  }
+  text(company.name, M, y, { size: logo ? 12 : 16, f: bold });
   y -= 16;
-  for (const l of [company.address, [company.city, company.state].filter(Boolean).join(", "), company.phone].filter(Boolean) as string[]) {
+  for (const l of businessLines(company)) {
     text(l, M, y, { color: MUTED });
     y -= 13;
   }

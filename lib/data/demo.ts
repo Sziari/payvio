@@ -41,6 +41,7 @@ export type DemoStore = {
   transactions: (BankTransaction & { plaidTransactionId: string })[];
   files: Map<string, { bytes: Uint8Array; mime: string }>;
   customerInvoices: CustomerInvoice[];
+  profile: { fullName: string | null; phone: string | null };
 };
 
 export const DEMO_COMPANY_ID = "00000000-0000-4000-8000-000000000001";
@@ -73,6 +74,7 @@ function createStore(): DemoStore {
     transactions: [],
     files: new Map(),
     customerInvoices: sampleCustomerInvoices(),
+    profile: { fullName: null, phone: null },
   };
 }
 

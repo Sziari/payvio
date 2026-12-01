@@ -23,8 +23,8 @@ export default async function NewInvoicePage({ params }: { params: Promise<{ id:
   const latest = all.filter((i) => i.jobId === id && i.status !== "void").sort((a, b) => b.number - a.number)[0];
   const start = startingLines(job.scheduleOfValues ?? [], latest?.lineItems ?? null);
   const lines = start.length
-    ? start.map((l) => ({ key: l.key, description: l.description, scheduledValue: centsToInput(l.scheduledValueCents), amount: "" }))
-    : [{ key: crypto.randomUUID().slice(0, 18), description: "", scheduledValue: "", amount: "" }];
+    ? start.map((l) => ({ key: l.key, description: l.description, scheduledValue: centsToInput(l.scheduledValueCents), amount: "", retention: l.retentionPercent === null || l.retentionPercent === undefined ? "" : String(l.retentionPercent) }))
+    : [{ key: crypto.randomUUID().slice(0, 18), description: "", scheduledValue: "", amount: "", retention: "" }];
 
   return (
     <>

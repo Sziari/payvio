@@ -36,6 +36,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
             description: l.description,
             scheduledValue: centsToInput(scheduledValue(l)),
             amount: l.amountCents ? centsToInput(l.amountCents) : "",
+            retention: l.retentionPercent === null || l.retentionPercent === undefined ? "" : String(l.retentionPercent),
           })),
         }}
       />

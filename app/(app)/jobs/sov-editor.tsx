@@ -7,11 +7,16 @@ import { centsToInput, formatMoney, toCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { SovLine } from "@/lib/schedule-of-values";
 
-type Row = { key: string; description: string; value: string };
+type Row = { key: string; description: string; value: string; retention: string };
 
 const newKey = () => crypto.randomUUID().slice(0, 18);
 export const toRows = (lines: SovLine[]): Row[] =>
-  lines.map((l) => ({ key: l.key, description: l.description, value: centsToInput(l.scheduledValueCents) }));
+  lines.map((l) => ({
+    key: l.key,
+    description: l.description,
+    value: centsToInput(l.scheduledValueCents),
+    retention: l.retentionPercent === null || l.retentionPercent === undefined ? "" : String(l.retentionPercent),
+  }));
 
 /**
  * Edit a job's schedule of values: one line per billable piece of work.
@@ -37,16 +42,22 @@ export function SovEditor({
   const json = JSON.stringify(
     rows
       .filter((r) => r.description.trim() || r.value.trim())
-      .map((r) => ({ key: r.key, description: r.description, scheduledValue: r.value })),
+      .map((r) => ({ key: r.key, description: r.description, scheduledValue: r.value, retention: r.retention })),
   );
 
   return (
     <div>
       <input type="hidden" name="sov" value={json} />
       {rows.length > 0 && (
-        <div className="hidden grid-cols-[minmax(0,1fr)_160px_36px] gap-3 border-b border-border/70 bg-surface-2/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted sm:grid">
+        <p className="border-b border-border/70 px-4 py-2 text-xs text-muted">
+          Retention %: leave blank to use the invoice&apos;s retention, or enter 0 for lines with no retention (for example mobilization).
+        </p>
+      )}
+      {rows.length > 0 && (
+        <div className="hidden grid-cols-[minmax(0,1fr)_160px_110px_36px] gap-3 border-b border-border/70 bg-surface-2/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted sm:grid">
           <span>Description</span>
           <span className="text-right">Scheduled value ($)</span>
+          <span className="text-right" title="Blank uses the invoice's retention %. Enter 0 for no retention on this line.">Retention %</span>
           <span />
         </div>
       )}
@@ -54,7 +65,7 @@ export function SovEditor({
         {rows.map((r, i) => {
           const done = billed[r.key] ?? 0;
           return (
-            <div key={r.key} className="grid grid-cols-[minmax(0,1fr)_36px] gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_160px_36px] sm:items-center">
+            <div key={r.key} className="grid grid-cols-[minmax(0,1fr)_36px] gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_160px_110px_36px] sm:items-center">
               <div className="min-w-0">
                 <Input aria-label="Description" placeholder="e.g. Mobilization, Foundations, Slab on grade" value={r.description} onChange={(e) => set(i, { description: e.target.value })} />
                 {done !== 0 && <p className="mt-1 text-xs text-muted">Billed so far: {formatMoney(done)}</p>}
@@ -79,12 +90,23 @@ export function SovEditor({
                 value={r.value}
                 onChange={(e) => set(i, { value: e.target.value })}
               />
+              <label className="col-span-2 flex items-center gap-2 text-xs text-muted sm:col-span-1">
+                <span className="shrink-0 sm:sr-only">Retention %</span>
+                <Input
+                  aria-label="Retention percent"
+                  className="text-right"
+                  inputMode="decimal"
+                  placeholder="Invoice %"
+                  value={r.retention}
+                  onChange={(e) => set(i, { retention: e.target.value.replace(/[^\d.]/g, "") })}
+                />
+              </label>
             </div>
           );
         })}
       </div>
       <div className={cn("flex flex-wrap items-center justify-between gap-3 px-4 py-3", rows.length > 0 && "border-t border-border/70 bg-surface-2/50")}>
-        <Button type="button" variant="outline" size="sm" onClick={() => update([...rows, { key: newKey(), description: "", value: "" }])}>
+        <Button type="button" variant="outline" size="sm" onClick={() => update([...rows, { key: newKey(), description: "", value: "", retention: "" }])}>
           <Plus /> Add line item
         </Button>
         {rows.length > 0 && (

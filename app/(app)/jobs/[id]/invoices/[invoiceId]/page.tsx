@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/data/context";
 import { appUrl } from "@/lib/env";
 import { emailSendingConfigured } from "@/lib/email/send";
-import { billedByLine, earlierInvoices, invoiceLabel, invoiceTimeline, invoiceTotals } from "@/lib/customer-invoices";
+import { billedByLine, earlierInvoices, invoiceLabel, invoiceTimeline, invoiceTotals, retentionLabel } from "@/lib/customer-invoices";
 import { logoUrl } from "@/lib/company-logo";
 import { InvoiceDocument } from "@/components/billing/invoice-document";
 import { formatDate } from "@/lib/dates";
@@ -34,7 +34,7 @@ export default async function CustomerInvoicePage({ params }: { params: Promise<
   const stats = [
     { k: "Number", v: label },
     { k: "Billed this period", v: formatMoney(t.totalCents) },
-    ...(t.retentionCents ? [{ k: `Retention (${inv.retentionPercent}%)`, v: formatMoney(t.retentionCents) }] : []),
+    ...(t.retentionCents ? [{ k: `Retention${retentionLabel(inv)}`, v: formatMoney(t.retentionCents) }] : []),
     { k: inv.status === "paid" ? "Paid on" : "Due", v: inv.status === "paid" ? formatDate(inv.paidAt) : inv.dueDate ? formatDate(inv.dueDate) : "On receipt" },
   ];
 

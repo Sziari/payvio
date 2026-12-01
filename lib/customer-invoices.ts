@@ -9,6 +9,7 @@ export type CustomerLineItem = {
   description: string;
   scheduledValueCents?: number; // contract value of this line
   amountCents: number; // billed on this invoice ("completed this period")
+  retentionPercent?: number | null; // this line's retention; missing = the invoice's retention %
   // Older simple invoices only:
   quantity?: number;
   unitPriceCents?: number;
@@ -53,12 +54,20 @@ export function lineAmount(quantity: number, unitPriceCents: number): number {
   return Math.round(quantity * unitPriceCents);
 }
 
-/** Retention is held on the work (subtotal), not on tax. */
+const clampPct = (p: number | null | undefined) => Math.min(Math.max(Number(p) || 0, 0), 100);
+
+/** A line's retention %: its own if set, otherwise the invoice's. */
+export function lineRetentionPercent(l: Pick<CustomerLineItem, "retentionPercent">, invoicePercent: number): number {
+  return clampPct(l.retentionPercent ?? invoicePercent);
+}
+
+/** Retention is held on the work (line by line), not on tax. */
 export function invoiceTotals(inv: Pick<CustomerInvoice, "lineItems" | "taxCents" | "retentionPercent">): InvoiceTotals {
   const subtotalCents = inv.lineItems.reduce((s, l) => s + l.amountCents, 0);
   const totalCents = subtotalCents + inv.taxCents;
-  const pct = Math.min(Math.max(inv.retentionPercent || 0, 0), 100);
-  const retentionCents = Math.round((subtotalCents * pct) / 100);
+  const retentionCents = Math.round(
+    inv.lineItems.reduce((s, l) => s + (l.amountCents * lineRetentionPercent(l, inv.retentionPercent)) / 100, 0),
+  );
   return { subtotalCents, taxCents: inv.taxCents, totalCents, retentionCents, amountDueCents: totalCents - retentionCents };
 }
 
@@ -144,12 +153,18 @@ export function invoiceSummary(
   return [
     { label: "Completed to date", cents: progress.totals.toDateCents },
     ...(progress.totals.previousCents ? [{ label: "Less previously billed", cents: progress.totals.previousCents, negative: true }] : []),
-    ...(t.retentionCents ? [{ label: `Less retention (${inv.retentionPercent}%)`, cents: t.retentionCents, negative: true }] : []),
+    ...(t.retentionCents ? [{ label: `Less retention${retentionLabel(inv)}`, cents: t.retentionCents, negative: true }] : []),
     ...(t.taxCents ? [{ label: "Tax", cents: t.taxCents }] : []),
     { label: "Invoice total", cents: t.amountDueCents },
     ...(paid ? [{ label: "Payment", cents: paid, negative: true }] : []),
     { label: "Balance due", cents: t.amountDueCents - paid },
   ];
+}
+
+/** " (10%)" when every billed line holds the same retention, otherwise "" (rates differ by line). */
+export function retentionLabel(inv: Pick<CustomerInvoice, "lineItems" | "retentionPercent">): string {
+  const rates = new Set(inv.lineItems.filter((l) => l.amountCents !== 0).map((l) => lineRetentionPercent(l, inv.retentionPercent)));
+  return rates.size === 1 ? ` (${[...rates][0]}%)` : "";
 }
 
 export function invoiceLabel(number: number): string {

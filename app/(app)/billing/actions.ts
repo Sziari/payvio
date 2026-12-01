@@ -36,7 +36,7 @@ const Form = z.object({
   retentionPercent: z.string().max(10),
   notes: z.string().max(2000),
   lines: z
-    .array(z.object({ key: z.string().max(320), description: z.string().max(500), scheduledValue: z.string().max(20), amount: z.string().max(20) }))
+    .array(z.object({ key: z.string().max(320), description: z.string().max(500), scheduledValue: z.string().max(20), amount: z.string().max(20), retention: z.string().max(10) }))
     .max(200),
 });
 export type CustomerInvoiceForm = z.infer<typeof Form>;
@@ -74,7 +74,10 @@ function parse(data: CustomerInvoiceForm, previous: Record<string, number>): Omi
     if (before + amount > scheduled)
       return `"${description}" would be billed past its scheduled value. ${formatMoney(Math.max(scheduled - before, 0))} is left to bill on it.`;
     if (before + amount < 0) return `"${description}" can't go below zero billed to date.`;
-    lineItems.push({ key, description, scheduledValueCents: scheduled, amountCents: amount });
+    const retentionPercent = l.retention.trim() === "" ? null : Number(l.retention);
+    if (retentionPercent !== null && (!Number.isFinite(retentionPercent) || retentionPercent < 0 || retentionPercent > 50))
+      return `Retention on "${description}" should be between 0 and 50%, or blank.`;
+    lineItems.push({ key, description, scheduledValueCents: scheduled, amountCents: amount, ...(retentionPercent !== null ? { retentionPercent } : {}) });
   }
   if (lineItems.length === 0) return "Add at least one line to the schedule of values.";
   const kept = new Set(lineItems.map(lineKey));

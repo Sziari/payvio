@@ -4,6 +4,7 @@ import { Pencil, Plus } from "lucide-react";
 import { requireContext } from "@/lib/data/context";
 import { contractSplit, jobSchedule, sovTotal } from "@/lib/schedule-of-values";
 import { contractStatus } from "@/lib/contract-status";
+import { invoiceTotals } from "@/lib/customer-invoices";
 import { todayISO } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { Card, CardHeader, EmptyState, PageHeader, Table, Td, Th, buttonVariants } from "@/components/ui";
@@ -20,6 +21,9 @@ export default async function PrimeContractPage({ params }: { params: Promise<{ 
   const status = contractStatus(total, invoices.filter((i) => i.jobId === id), todayISO());
   const split = contractSplit(lines);
   const pendingCents = changeOrders.filter((c) => c.jobId === id && c.status === "sent").reduce((t, c) => t + c.amountCents, 0);
+  const retentionHeld = invoices
+    .filter((i) => i.jobId === id && (i.status === "sent" || i.status === "paid"))
+    .reduce((t, i) => t + invoiceTotals(i).retentionCents, 0);
   const completed = lines.reduce((t, l) => t + (billed[l.key] ?? 0), 0);
 
   const parts = [
@@ -71,6 +75,7 @@ export default async function PrimeContractPage({ params }: { params: Promise<{ 
               <tr>
                 <Th>Description</Th>
                 <Th className="text-right">Scheduled value</Th>
+                <Th className="text-right">Retention</Th>
                 <Th className="text-right">Work completed</Th>
                 <Th className="text-right">Balance to finish</Th>
               </tr>
@@ -82,7 +87,7 @@ export default async function PrimeContractPage({ params }: { params: Promise<{ 
                 return [
                   co && (
                     <tr key="co-head">
-                      <Td colSpan={4} className="bg-surface-2/60 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                      <Td colSpan={5} className="bg-surface-2/60 text-[11px] font-semibold uppercase tracking-wider text-muted">
                         Approved change orders
                       </Td>
                     </tr>
@@ -91,6 +96,7 @@ export default async function PrimeContractPage({ params }: { params: Promise<{ 
                     <tr key={l.key}>
                       <Td className="font-semibold">{l.description}</Td>
                       <Td className="tabular text-right">{formatMoney(l.scheduledValueCents)}</Td>
+                      <Td className="tabular text-right text-muted">{l.retentionPercent === null || l.retentionPercent === undefined ? "Invoice %" : `${l.retentionPercent}%`}</Td>
                       <Td className="tabular text-right">{formatMoney(billed[l.key] ?? 0)}</Td>
                       <Td className="tabular text-right">{formatMoney(l.scheduledValueCents - (billed[l.key] ?? 0))}</Td>
                     </tr>
@@ -100,6 +106,7 @@ export default async function PrimeContractPage({ params }: { params: Promise<{ 
               <tr className="font-bold">
                 <Td>Totals</Td>
                 <Td className="tabular text-right">{formatMoney(total)}</Td>
+                <Td />
                 <Td className="tabular text-right">{formatMoney(completed)}</Td>
                 <Td className="tabular text-right">{formatMoney(total - completed)}</Td>
               </tr>
@@ -118,6 +125,10 @@ export default async function PrimeContractPage({ params }: { params: Promise<{ 
           <div>
             <dt className="text-sm text-muted">Approved change orders</dt>
             <dd className="tabular mt-0.5 text-lg font-semibold">{formatMoney(split.changeOrdersCents)}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted">Retention held</dt>
+            <dd className="tabular mt-0.5 text-lg font-semibold">{formatMoney(retentionHeld)}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted">Waiting for approval</dt>

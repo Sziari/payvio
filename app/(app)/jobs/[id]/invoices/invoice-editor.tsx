@@ -37,6 +37,7 @@ export function InvoiceEditor({
     description: l.description,
     scheduledValueCents: toCents(l.scheduledValue) ?? 0,
     amountCents: toCents(l.amount) ?? 0,
+    retentionPercent: l.retention.trim() === "" ? null : Number(l.retention) || 0,
   }));
   const progress = progressTable({ lineItems: items }, previous);
   const totals = invoiceTotals({
@@ -53,7 +54,7 @@ export function InvoiceEditor({
     const cents = Math.round((sched * Math.min(Math.max(p, 0), 100)) / 100) - prev;
     setLine(i, { amount: centsToInput(Math.max(cents, 0)) });
   };
-  const newLine = () => ({ key: crypto.randomUUID().slice(0, 18), description: "", scheduledValue: "", amount: "" });
+  const newLine = () => ({ key: crypto.randomUUID().slice(0, 18), description: "", scheduledValue: "", amount: "", retention: "" });
 
   const save = () =>
     start(async () => {
@@ -99,11 +100,12 @@ export function InvoiceEditor({
             </Button>
           }
         />
-        <div className="hidden grid-cols-[repeat(5,minmax(0,1fr))_36px] gap-3 border-b border-border/70 bg-surface-2/60 px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted lg:grid">
+        <div className="hidden grid-cols-[repeat(6,minmax(0,1fr))_36px] gap-3 border-b border-border/70 bg-surface-2/60 px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted lg:grid">
           <span className="text-right">Scheduled value</span>
           <span className="text-right">Prev. billed</span>
           <span className="text-right">This period ($)</span>
           <span className="text-right">% done</span>
+          <span className="text-right" title="Blank uses the invoice's retention %">Ret. %</span>
           <span className="text-right">Balance</span>
           <span />
         </div>
@@ -112,7 +114,7 @@ export function InvoiceEditor({
             const row = progress.rows[i];
             const locked = row.previousCents !== 0; // billed before: can't be removed
             return (
-              <div key={l.key || `row-${i}`} className="grid grid-cols-2 gap-3 px-5 py-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_36px] lg:items-center">
+              <div key={l.key || `row-${i}`} className="grid grid-cols-2 gap-3 px-5 py-3 lg:grid-cols-[repeat(6,minmax(0,1fr))_36px] lg:items-center">
                 <Input
                   className="col-span-2 font-medium lg:col-span-full"
                   aria-label="Description"
@@ -142,6 +144,17 @@ export function InvoiceEditor({
                     onChange={(e) => setPercent(i, e.target.value)}
                   />
                 </label>
+                <label className="col-span-2 flex items-center gap-2 text-xs text-muted lg:col-span-1">
+                  <span className="shrink-0 lg:hidden">Retention % (blank = invoice %)</span>
+                  <Input
+                    className="text-right"
+                    inputMode="decimal"
+                    aria-label="Retention percent"
+                    placeholder={f.retentionPercent || "0"}
+                    value={l.retention}
+                    onChange={(e) => setLine(i, { retention: e.target.value.replace(/[^\d.]/g, "") })}
+                  />
+                </label>
                 <p className={cn("tabular col-span-2 self-center text-right text-sm lg:col-span-1", row.balanceCents < 0 && "font-semibold text-danger")}>
                   <span className="float-left text-xs text-muted lg:hidden">Balance to finish</span>
                   {formatMoney(row.balanceCents)}
@@ -160,12 +173,13 @@ export function InvoiceEditor({
               </div>
             );
           })}
-          <div className="tabular grid grid-cols-2 gap-3 bg-surface-2/50 px-5 py-3 text-sm font-semibold lg:grid-cols-[repeat(5,minmax(0,1fr))_36px]">
+          <div className="tabular grid grid-cols-2 gap-3 bg-surface-2/50 px-5 py-3 text-sm font-semibold lg:grid-cols-[repeat(6,minmax(0,1fr))_36px]">
             <span className="col-span-2 lg:col-span-full">Contract totals</span>
             <span className="text-right">{formatMoney(progress.totals.scheduledCents)}</span>
             <span className="text-right">{formatMoney(progress.totals.previousCents)}</span>
             <span className="text-right">{formatMoney(progress.totals.thisPeriodCents)}</span>
             <span className="text-right">{progress.totals.percent}%</span>
+            <span className="hidden lg:block" />
             <span className="text-right">{formatMoney(progress.totals.balanceCents)}</span>
           </div>
         </div>
@@ -174,7 +188,7 @@ export function InvoiceEditor({
             <Field label="Tax ($)">
               <Input inputMode="decimal" value={f.tax} onChange={(e) => set("tax", e.target.value)} placeholder="0.00" />
             </Field>
-            <Field label="Retention (%)" hint="Held back by the GC until the job is done.">
+            <Field label="Retention (%)" hint="Held back by the GC until the job is done. Lines with their own Ret. % use that instead.">
               <Input inputMode="decimal" value={f.retentionPercent} onChange={(e) => set("retentionPercent", e.target.value)} placeholder="0" />
             </Field>
           </div>

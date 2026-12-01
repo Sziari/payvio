@@ -17,7 +17,7 @@ describe("schedule of values", () => {
   });
   it("a line added on an invoice joins the schedule; approved change orders are counted separately", () => {
     const merged = mergeIntoSov(sov, [{ key: "c", description: "Extra striping", scheduledValueCents: 150_000, amountCents: 0 }]);
-    expect(merged.at(-1)).toEqual({ key: "c", description: "Extra striping", scheduledValueCents: 150_000 });
+    expect(merged.at(-1)).toEqual({ key: "c", description: "Extra striping", scheduledValueCents: 150_000, retentionPercent: null });
     const entries = [{ key: "co-1", description: "CO-1: Add bollards", scheduledValueCents: 250_000, changeOrder: true }];
     const withCo = withChangeOrder(merged, entries);
     expect(withCo.at(-1)).toMatchObject({ description: "CO-1: Add bollards", changeOrder: true });

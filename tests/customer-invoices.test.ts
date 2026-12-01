@@ -9,6 +9,7 @@ import {
   isValidEmail,
   lineAmount,
   progressTable,
+  retentionLabel,
   type CustomerInvoice,
 } from "@/lib/customer-invoices";
 
@@ -105,5 +106,24 @@ describe("progress billing (schedule of values)", () => {
   it("older simple invoices still work (line value = amount)", () => {
     const p = progressTable(base, {});
     expect(p.totals).toMatchObject({ scheduledCents: 4_000_000, toDateCents: 4_000_000, percent: 100, balanceCents: 0 });
+  });
+});
+
+describe("retention per schedule-of-values line", () => {
+  it("uses each line's own % and falls back to the invoice's %", () => {
+    const inv = {
+      ...base,
+      retentionPercent: 10,
+      lineItems: [
+        { key: "m", description: "Mobilization", scheduledValueCents: 500_000, amountCents: 500_000, retentionPercent: 0 },
+        { key: "s", description: "Slab", scheduledValueCents: 2_000_000, amountCents: 1_000_000 },
+        { key: "c", description: "Curbs", scheduledValueCents: 1_000_000, amountCents: 400_000, retentionPercent: 5 },
+      ],
+    };
+    const t = invoiceTotals(inv);
+    expect(t.retentionCents).toBe(0 + 100_000 + 20_000);
+    expect(t.amountDueCents).toBe(1_900_000 - 120_000);
+    expect(retentionLabel(inv)).toBe(""); // rates differ by line
+    expect(retentionLabel({ ...inv, lineItems: inv.lineItems.slice(1, 2) })).toBe(" (10%)");
   });
 });

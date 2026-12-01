@@ -2,7 +2,13 @@
 import { billedByLine, lineKey, scheduledValue, type CustomerInvoice, type CustomerLineItem } from "@/lib/customer-invoices";
 import type { Job } from "@/lib/types";
 
-export type SovLine = { key: string; description: string; scheduledValueCents: number; changeOrder?: boolean };
+export type SovLine = {
+  key: string;
+  description: string;
+  scheduledValueCents: number;
+  changeOrder?: boolean;
+  retentionPercent?: number | null; // blank = the invoice's retention %; 0 = none on this line
+};
 
 export const sovTotal = (lines: SovLine[]) => lines.reduce((t, l) => t + l.scheduledValueCents, 0);
 
@@ -17,6 +23,7 @@ export function startingLines(jobSov: SovLine[], latest: CustomerLineItem[] | nu
       key: l.key ?? "",
       description: onJob?.description ?? l.description,
       scheduledValueCents: onJob?.scheduledValueCents ?? scheduledValue(l),
+      retentionPercent: onJob ? (onJob.retentionPercent ?? null) : (l.retentionPercent ?? null),
     };
   });
   const seen = new Set((latest ?? []).map(lineKey));
@@ -29,7 +36,7 @@ export function mergeIntoSov(jobSov: SovLine[], lines: CustomerLineItem[]): SovL
   for (const l of lines) {
     const key = lineKey(l);
     const i = out.findIndex((s) => s.key === key);
-    const line = { key, description: l.description, scheduledValueCents: scheduledValue(l) };
+    const line = { key, description: l.description, scheduledValueCents: scheduledValue(l), retentionPercent: l.retentionPercent ?? null };
     if (i >= 0) out[i] = { ...out[i], ...line };
     else out.push(line);
   }

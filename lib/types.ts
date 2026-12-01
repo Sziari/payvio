@@ -34,7 +34,7 @@ export type Job = {
   customer: string | null; // client's name, kept for reports and older jobs
   clientId?: string | null;
   contractCents: number;
-  scheduleOfValues?: { key: string; description: string; scheduledValueCents: number; changeOrder?: boolean }[];
+  scheduleOfValues?: { key: string; description: string; scheduledValueCents: number; changeOrder?: boolean; retentionPercent?: number | null }[];
   budgets: Partial<Record<CostType, number>>; // cents
   archived: boolean;
   createdAt: string;

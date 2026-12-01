@@ -44,7 +44,11 @@ function parseSov(raw: string, billed: Record<string, number>, changeOrders: Sov
     const key = typeof r.key === "string" && r.key.length > 0 && r.key.length <= 320 ? r.key : randomBytes(8).toString("hex");
     const done = billed[key] ?? 0;
     if (value < done) return `"${description}" has already been billed ${formatMoney(done)}, so its value can't be less than that.`;
-    lines.push({ key, description, scheduledValueCents: value });
+    const retText = String(r.retention ?? "").trim();
+    const retentionPercent = retText === "" ? null : Number(retText);
+    if (retentionPercent !== null && (!Number.isFinite(retentionPercent) || retentionPercent < 0 || retentionPercent > 50))
+      return `Retention on "${description}" should be between 0 and 50%, or blank.`;
+    lines.push({ key, description, scheduledValueCents: value, retentionPercent });
   }
   // Change orders are managed on their own page; they stay on the schedule as they are
   lines.push(...changeOrders);

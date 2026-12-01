@@ -279,6 +279,9 @@ export class DemoRepo implements Repo {
   async deleteCustomerInvoice(id: string) {
     this.s.customerInvoices = this.s.customerInvoices.filter((i) => i.id !== id || i.status !== "draft");
   }
+  async getSubscription() {
+    return null;
+  }
   async listEstimates() {
     return clone(this.s.estimates).sort((a, b) => b.number - a.number);
   }

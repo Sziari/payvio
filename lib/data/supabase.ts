@@ -388,6 +388,19 @@ export class SupabaseRepo implements Repo {
   async deleteCustomerInvoice(id: string) {
     check(await this.from("customer_invoices").delete().eq("company_id", this.companyId).eq("id", id));
   }
+  async getSubscription() {
+    const r = check(await this.from("company_subscriptions").select("*").eq("company_id", this.companyId).maybeSingle());
+    return r
+      ? {
+          plan: r.plan ?? null,
+          status: r.status ?? null,
+          currentPeriodEnd: r.current_period_end ?? null,
+          trialEnd: r.trial_end ?? null,
+          cancelAtPeriodEnd: !!r.cancel_at_period_end,
+          hasCustomer: !!r.stripe_customer_id,
+        }
+      : null;
+  }
   async listEstimates() {
     const rows = check(await this.from("estimates").select("*").eq("company_id", this.companyId).order("number", { ascending: false }));
     return (rows as Row[]).map(map.estimate);

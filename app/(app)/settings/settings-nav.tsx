@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/settings/connections", label: "Bank & QuickBooks" },
   { href: "/settings/email", label: "Invoice email" },
   { href: "/settings/approvals", label: "Approval rules" },
+  { href: "/settings/subscriptions", label: "Subscriptions" },
 ];
 
 export function SettingsNav() {

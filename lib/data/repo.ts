@@ -2,6 +2,7 @@ import type { Role } from "@/config/workflows";
 import type { CustomerInvoice } from "@/lib/customer-invoices";
 import type { ChangeOrder } from "@/lib/change-orders";
 import type { Estimate } from "@/lib/estimates";
+import type { CompanySubscription } from "@/lib/subscriptions";
 import type {
   BankAccount,
   BankTransaction,
@@ -84,6 +85,8 @@ export interface Repo {
   createCustomerInvoice(input: NewCustomerInvoice): Promise<CustomerInvoice>;
   updateCustomerInvoice(id: string, patch: Partial<NewCustomerInvoice> & CustomerInvoiceEvents): Promise<void>;
   deleteCustomerInvoice(id: string): Promise<void>;
+  /** Payvio subscription (read-only here; only Stripe's webhook changes it) */
+  getSubscription(): Promise<CompanySubscription | null>;
   // Estimates (sent to the client to accept)
   listEstimates(): Promise<Estimate[]>;
   getEstimate(id: string): Promise<Estimate | null>;

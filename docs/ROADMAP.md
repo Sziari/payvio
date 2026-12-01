@@ -21,6 +21,8 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 - ✅ Client change orders: line items with markup, send for online approval, approved ones join the prime contract
 - ✅ Estimates: line items with markup, groups and % fees; payment schedule; add-ons (project summary, terms, files, cover page, e-signature, expiry); client accepts online and it becomes the schedule of values
 - ✅ Retention % per schedule-of-values line
+- ✅ Executive dashboard (CFO / CEO views)
+- 🟡 Online payments (Stripe Connect) and Payvio subscriptions: built, waiting on Stripe account and keys
 - ✅ Settings: Profile, Business details with live invoice preview, company logo on invoices, invoice defaults (memo, payment terms, retention)
 - ✅ "Get started" checklist for new customers
 - ✅ Home page, sign-in / create account page, Privacy Policy, Terms of Service
@@ -45,7 +47,7 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 - ⬜ Own domain (for example payvio.com) for the website, sign-in emails and invoice addresses
 - ⬜ Send customer invoices by email from Payvio (Postmark sender + POSTMARK_SERVER_TOKEN / POSTMARK_FROM_EMAIL); until then, users send the link/PDF from their own email
 - ⬜ Branded sign-up and password emails (custom email sender in Supabase)
-- ⬜ Billing: Stripe subscriptions, free trial, plan limits
+- ⬜ Plan limits (what each plan includes) and locking the app when a subscription ends
 - ⬜ Pricing page
 - ⬜ Final dashboard design (owner to design)
 - ⬜ Error alerts and uptime monitoring

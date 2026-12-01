@@ -48,3 +48,15 @@ describe("Stripe webhook signature", () => {
     expect(() => verifyWebhook(payload, null)).toThrow();
   });
 });
+
+describe("subscription status", async () => {
+  const { subscriptionSummary } = await import("@/lib/subscriptions");
+  const s = (status: string, cancel = false) => ({ plan: "pro", status, currentPeriodEnd: null, trialEnd: null, cancelAtPeriodEnd: cancel, hasCustomer: true });
+  it("says where the company stands in plain English", () => {
+    expect(subscriptionSummary(null)).toMatchObject({ label: "No plan yet", active: false });
+    expect(subscriptionSummary(s("trialing"))).toMatchObject({ label: "Free trial", active: true });
+    expect(subscriptionSummary(s("active", true)).label).toBe("Active, ends at period end");
+    expect(subscriptionSummary(s("past_due"))).toMatchObject({ tone: "danger", active: true });
+    expect(subscriptionSummary(s("canceled")).active).toBe(false);
+  });
+});

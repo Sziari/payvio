@@ -238,7 +238,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
                   </li>
                   <li>
                     In Stripe, add a webhook to <Env>https://YOUR-SITE/api/stripe/webhook</Env> for the events <Env>checkout.session.completed</Env>,{" "}
-                    <Env>checkout.session.async_payment_succeeded</Env> and <Env>checkout.session.async_payment_failed</Env>, then add its signing secret
+                    <Env>checkout.session.async_payment_succeeded</Env>, <Env>checkout.session.async_payment_failed</Env> and the three <Env>customer.subscription.*</Env> events (for Subscriptions), then add its signing secret
                     as <Env>STRIPE_WEBHOOK_SECRET</Env>.
                   </li>
                   <li>Redeploy. A &quot;Set up online payments&quot; button appears here.</li>

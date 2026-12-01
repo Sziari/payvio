@@ -150,6 +150,16 @@ do $$ begin
   if (select status from public.estimates limit 1) <> 'sent' then raise exception 'FAIL: Bob changed Alice''s estimate'; end if;
 end $$;
 
+-- Subscriptions: members can read but never write (only the server, from Stripe, can)
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  begin
+    insert into public.company_subscriptions (company_id, status) select id, 'active' from public.companies limit 1;
+    raise exception 'FAIL: a user marked their own company as subscribed';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
 -- Secrets table is never readable by signed-in users (no table permission at all)
 do $$ begin
   begin

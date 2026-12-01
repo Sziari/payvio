@@ -121,3 +121,23 @@ npm run build            # production build
 ```
 
 Database security tests (needs a local Postgres): `PGHOST=/tmp PGPORT=5433 PGUSER=postgres supabase/tests/run.sh`
+
+## Stripe: online payments and subscriptions
+
+One Stripe account (Payvio's) does both:
+- **Online payments**: clients pay a company's invoices. Each company connects its own Stripe Express account (Settings → Bank & QuickBooks → Get paid online), and the money goes to that company's bank.
+- **Subscriptions**: companies pay Payvio monthly (Settings → Subscriptions).
+
+Steps (start in test mode; nothing real is charged):
+1. Create an account at dashboard.stripe.com. Turn on **Connect** (platform/marketplace, Express accounts).
+2. Developers → API keys: copy the **Secret key** (`sk_test_...`). In Vercel add `STRIPE_SECRET_KEY`.
+3. Product catalog: create a product per plan (Starter, Pro) with a monthly price. Add the price IDs to Vercel as `STRIPE_PRICE_STARTER` and `STRIPE_PRICE_PRO`.
+4. Settings → Billing → Customer portal: turn it on.
+5. Developers → Webhooks: add an endpoint `https://YOUR-SITE/api/stripe/webhook` with events
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+   `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`.
+   Copy its signing secret into Vercel as `STRIPE_WEBHOOK_SECRET`.
+6. Redeploy. Test cards: 4242 4242 4242 4242 (any future date, any CVC). Test bank: choose "Test Institution" in the bank screen.
+7. Going live: repeat with live keys (`sk_live_...`), live prices and a live webhook. Have your accountant review first.
+
+Settings you can change: `config/payments.ts` (card limit, Payvio fee per payment) and `config/plans.ts` (plan names, features, trial days).

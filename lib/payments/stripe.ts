@@ -126,8 +126,22 @@ export async function applyPaymentUpdate(u: PaymentUpdate, method: string | null
 }
 
 export async function handleStripeEvent(event: Stripe.Event): Promise<string> {
+  // Payvio subscriptions
+  if (event.type.startsWith("customer.subscription.")) {
+    const { syncSubscription } = await import("./billing");
+    await syncSubscription(event.data.object as Stripe.Subscription);
+    return "subscription";
+  }
   if (!event.type.startsWith("checkout.session.")) return "ignored";
   const s = event.data.object as Stripe.Checkout.Session;
+  if (s.mode === "subscription") {
+    const subId = typeof s.subscription === "string" ? s.subscription : s.subscription?.id;
+    if (subId) {
+      const { syncSubscription } = await import("./billing");
+      await syncSubscription(await stripe().subscriptions.retrieve(subId));
+    }
+    return "subscription";
+  }
   const update = paymentUpdateFromEvent({
     type: event.type,
     paymentStatus: s.payment_status ?? null,

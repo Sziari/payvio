@@ -21,6 +21,10 @@ const STRIPE_MESSAGES: Record<string, { tone: "success" | "danger" | "accent"; t
   failed: { tone: "danger", text: "Stripe didn't respond. Please try again in a minute." },
   "not-configured": { tone: "accent", text: "Online payments aren't switched on yet. See the steps below." },
   "not-allowed": { tone: "danger", text: "Only the owner or office manager can set up online payments." },
+  "connect-off": {
+    tone: "accent",
+    text: "Payvio's Stripe account needs Connect switched on before companies can get paid online. The Payvio admin turns it on once at dashboard.stripe.com → Connect.",
+  },
 };
 
 const QBO_MESSAGES: Record<string, { tone: "success" | "danger" | "accent"; text: string }> = {
@@ -236,11 +240,6 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
                   <li>
                     In Vercel → Settings → Environment Variables, add <Env>STRIPE_SECRET_KEY</Env>. Never paste it in chat or email.
                   </li>
-                  <li>
-                    In Stripe, add a webhook to <Env>https://YOUR-SITE/api/stripe/webhook</Env> for the events <Env>checkout.session.completed</Env>,{" "}
-                    <Env>checkout.session.async_payment_succeeded</Env>, <Env>checkout.session.async_payment_failed</Env> and the three <Env>customer.subscription.*</Env> events (for Subscriptions), then add its signing secret
-                    as <Env>STRIPE_WEBHOOK_SECRET</Env>.
-                  </li>
                   <li>Redeploy. A &quot;Set up online payments&quot; button appears here.</li>
                 </ol>
               </div>
@@ -273,11 +272,6 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
                   </form>
                 ) : (
                   <Button disabled>Set up online payments</Button>
-                )}
-                {!setup.stripeWebhook && (
-                  <Notice tone="accent">
-                    The Stripe webhook isn&apos;t set yet (<Env>STRIPE_WEBHOOK_SECRET</Env>), so payments won&apos;t mark invoices paid by themselves.
-                  </Notice>
                 )}
               </div>
             )}
@@ -402,7 +396,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             </Step>
             <Step done={setup.plaid}>Bank connections: Plaid keys (above)</Step>
             <Step done={setup.quickbooks}>QuickBooks: Intuit keys (above)</Step>
-            <Step done={setup.stripe && setup.stripeWebhook}>Online payments: Stripe keys and webhook (above)</Step>
+            <Step done={setup.stripe}>Online payments and subscriptions: Stripe key (above)</Step>
             <Step done={setup.inboundEmail}>
               Email-in invoices: <Env>INBOUND_EMAIL_ADDRESS</Env> (Postmark inbound address) or <Env>INBOUND_EMAIL_DOMAIN</Env>, plus{" "}
               <Env>INBOUND_EMAIL_SECRET</Env>

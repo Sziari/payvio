@@ -2,17 +2,20 @@ import { NextResponse } from "next/server";
 import { isDemo } from "@/lib/env";
 import { plaidConfigured, syncPlaidConnection } from "@/lib/integrations/plaid";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { refreshClearingPayments, stripeConfigured } from "@/lib/payments/stripe";
 
 export const maxDuration = 300;
 
-// Runs every morning (vercel.json) to refresh every company's bank balances.
+// Runs every morning (vercel.json) to refresh every company's bank balances and clearing online payments.
 // Vercel sends "Authorization: Bearer <CRON_SECRET>".
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (isDemo || !plaidConfigured()) return NextResponse.json({ ok: true, skipped: true });
+  // Online bank-transfer payments still clearing (no webhook needed)
+  const paymentsUpdated = !isDemo && stripeConfigured() ? await refreshClearingPayments().catch(() => 0) : 0;
+  if (isDemo || !plaidConfigured()) return NextResponse.json({ ok: true, skipped: true, paymentsUpdated });
 
   const db = createSupabaseAdmin();
   const { data } = await db.from("connections").select("id, company_id").eq("provider", "plaid").neq("status", "needs_reauth");
@@ -26,5 +29,5 @@ export async function GET(request: Request) {
       failed++; // error is saved on the connection and shown in Settings
     }
   }
-  return NextResponse.json({ ok: true, synced, failed });
+  return NextResponse.json({ ok: true, synced, failed, paymentsUpdated });
 }

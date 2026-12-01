@@ -83,7 +83,7 @@ export async function checkoutForInvoice(inv: CustomerInvoice, company: Company,
       metadata,
     },
     metadata,
-    success_url: `${appUrl()}/i/${inv.publicToken}?paid=1`,
+    success_url: `${appUrl()}/i/${inv.publicToken}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${appUrl()}/i/${inv.publicToken}`,
   });
   if (!session.url) throw new Error("Stripe didn't return a payment page.");
@@ -163,4 +163,53 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<string> {
   }
   await applyPaymentUpdate(update, method, piId);
   return update.outcome;
+}
+
+/** The client is back from Stripe's payment page: confirm with Stripe directly (no webhook needed). */
+export async function confirmInvoiceCheckout(sessionId: string, invoiceId: string): Promise<void> {
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return;
+  const s = await stripe().checkout.sessions.retrieve(sessionId, { expand: ["payment_intent.payment_method"] });
+  if (s.metadata?.invoice_id !== invoiceId || s.status !== "complete") return;
+  const update = paymentUpdateFromEvent({
+    type: "checkout.session.completed",
+    paymentStatus: s.payment_status ?? null,
+    invoiceId: s.metadata.invoice_id,
+    companyId: s.metadata.company_id ?? null,
+    amountCents: s.amount_total ?? null,
+  });
+  if (!update) return;
+  const pi = typeof s.payment_intent === "object" ? s.payment_intent : null;
+  const method = pi && typeof pi.payment_method === "object" && pi.payment_method ? pi.payment_method.type : null;
+  await applyPaymentUpdate(update, method, pi?.id ?? (typeof s.payment_intent === "string" ? s.payment_intent : null));
+}
+
+/**
+ * Bank transfers take a few days. Ask Stripe how the clearing ones are doing and update the invoices.
+ * Runs when someone opens Billing or the invoice, and every morning. Pass a company or invoice to limit it.
+ */
+export async function refreshClearingPayments(filter: { companyId?: string; invoiceId?: string } = {}): Promise<number> {
+  const db = createSupabaseAdmin();
+  let q = db
+    .from("customer_invoices")
+    .select("id, company_id, stripe_payment_intent_id, online_payment_method")
+    .eq("online_payment_status", "processing")
+    .not("stripe_payment_intent_id", "is", null)
+    .limit(100);
+  if (filter.companyId) q = q.eq("company_id", filter.companyId);
+  if (filter.invoiceId) q = q.eq("id", filter.invoiceId);
+  const { data } = await q;
+  let changed = 0;
+  for (const row of data ?? []) {
+    try {
+      const pi = await stripe().paymentIntents.retrieve(row.stripe_payment_intent_id);
+      const base = { invoiceId: row.id, companyId: row.company_id, amountCents: pi.amount_received || pi.amount };
+      if (pi.status === "succeeded") await applyPaymentUpdate({ ...base, outcome: "succeeded" }, row.online_payment_method, pi.id);
+      else if (pi.status === "requires_payment_method" || pi.status === "canceled") await applyPaymentUpdate({ ...base, outcome: "failed" }, row.online_payment_method, pi.id);
+      else continue;
+      changed++;
+    } catch {
+      // Try again next time
+    }
+  }
+  return changed;
 }

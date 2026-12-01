@@ -5,7 +5,7 @@ import { setupStatus } from "@/lib/env";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { subscriptionSummary } from "@/lib/subscriptions";
-import { planPrices } from "@/lib/payments/billing";
+import { ensurePlanPrices, refreshSubscription, syncFromCheckoutSession } from "@/lib/payments/billing";
 import { Badge, Button, Card, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { choosePlan, manageBilling } from "./actions";
@@ -13,22 +13,32 @@ import { choosePlan, manageBilling } from "./actions";
 export const dynamic = "force-dynamic";
 
 const MESSAGES: Record<string, { tone: "success" | "danger" | "accent"; text: string }> = {
-  success: { tone: "success", text: "Thanks! Your plan is being set up. It shows here within a minute." },
+  success: { tone: "success", text: "Thanks! You're subscribed. A receipt is on its way from Stripe." },
   "not-owner": { tone: "danger", text: "Only the company owner can change the plan or billing." },
   "not-configured": { tone: "accent", text: "Subscriptions aren't switched on yet. See the steps below." },
   failed: { tone: "danger", text: "Stripe didn't respond. Please try again in a minute." },
   portal: { tone: "danger", text: "The billing page couldn't open. If you haven't picked a plan yet, choose one below." },
 };
 
-export default async function SubscriptionsPage({ searchParams }: { searchParams: Promise<{ checkout?: string; error?: string }> }) {
-  const { checkout, error } = await searchParams;
+export default async function SubscriptionsPage({ searchParams }: { searchParams: Promise<{ checkout?: string; error?: string; session_id?: string }> }) {
+  const { checkout, error, session_id } = await searchParams;
   const { repo, user } = await requireContext();
   const setup = setupStatus();
+  const live = setup.stripe && repo.mode !== "demo";
+  // Confirm with Stripe directly (after checkout, and on every visit), so no webhook setup is needed
+  if (live) {
+    try {
+      if (session_id) await syncFromCheckoutSession(repo.companyId, session_id);
+      else await refreshSubscription(repo.companyId);
+    } catch (e) {
+      console.error("Subscription refresh failed", e instanceof Error ? e.message : e);
+    }
+  }
   const sub = await repo.getSubscription();
   const summary = subscriptionSummary(sub);
-  const prices = setup.stripe && repo.mode !== "demo" ? await planPrices() : {};
+  const prices = live ? await ensurePlanPrices() : {};
   const isOwner = user.role === "owner";
-  const ready = setup.stripe && setup.stripeWebhook && repo.mode !== "demo";
+  const ready = live;
   const msg = checkout ? MESSAGES[checkout] : error ? MESSAGES[error] : null;
   const current = plans.find((p) => p.key === sub?.plan);
 
@@ -109,23 +119,9 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
       {summary.active && <p className="mt-3 text-xs text-muted">To switch plans while subscribed, use Manage billing so you&apos;re not charged twice.</p>}
 
       {!ready && (
-        <Card className="mt-6 p-5 text-sm">
-          <p className="font-semibold">Turning on subscriptions (one time, for all of Payvio)</p>
-          <ol className="mt-2 list-decimal space-y-1 pl-5">
-            <li className={cn(setup.stripe && "text-muted line-through")}>Add your Stripe secret key as STRIPE_SECRET_KEY in Vercel (same key as online payments).</li>
-            <li>
-              In Stripe → Product catalog, create a product for each plan with a monthly price. Copy each price ID (starts with price_) into Vercel as{" "}
-              {plans.map((p) => p.priceEnv).join(" and ")}.
-            </li>
-            <li>In Stripe → Settings → Billing → Customer portal, turn the portal on (lets customers change card, switch plan and cancel).</li>
-            <li className={cn(setup.stripeWebhook && "text-muted line-through")}>
-              Add these events to the Stripe webhook: customer.subscription.created, customer.subscription.updated, customer.subscription.deleted (and set
-              STRIPE_WEBHOOK_SECRET).
-            </li>
-            <li>Redeploy. The plan buttons switch on.</li>
-          </ol>
-          {repo.mode === "demo" && <p className="mt-2 text-muted">Subscriptions don&apos;t run in demo mode.</p>}
-        </Card>
+        <Notice tone="accent" className="mt-6">
+          {repo.mode === "demo" ? "Subscriptions don't run in demo mode." : "Subscriptions aren't switched on yet. Payvio's Stripe key (STRIPE_SECRET_KEY) needs to be added in Vercel."}
+        </Notice>
       )}
       {!isOwner && <p className="mt-4 text-sm text-muted">Only the company owner can change the plan.</p>}
     </>

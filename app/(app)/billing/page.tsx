@@ -4,6 +4,7 @@ import { requireContext } from "@/lib/data/context";
 import { addDays, formatDate, todayISO } from "@/lib/dates";
 import { invoiceLabel, invoiceTotals } from "@/lib/customer-invoices";
 import { paymentMethodLabel } from "@/config/payments";
+import { refreshClearingPayments, stripeConfigured } from "@/lib/payments/stripe";
 import { formatMoney } from "@/lib/money";
 import { Badge, Card, EmptyState, PageHeader, Table, Td, Th, buttonVariants } from "@/components/ui";
 import { CustomerInvoiceTable } from "@/components/billing/invoice-table";
@@ -21,6 +22,14 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const { tab: tabParam } = await searchParams;
   const tab = TABS.find((t) => t.key === tabParam) ?? TABS[0];
   const { repo } = await requireContext();
+  // Bank transfers still clearing: ask Stripe for news before showing the list
+  if (repo.mode !== "demo" && stripeConfigured()) {
+    try {
+      await refreshClearingPayments({ companyId: repo.companyId });
+    } catch {
+      // Show what we know
+    }
+  }
   const [invoices, jobs] = await Promise.all([repo.listCustomerInvoices(), repo.listJobs()]);
   const jobNames = new Map(jobs.map((j) => [j.id, j.name]));
   const today = todayISO();

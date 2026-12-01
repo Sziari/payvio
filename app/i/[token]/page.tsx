@@ -10,18 +10,28 @@ import { formatMoney } from "@/lib/money";
 import { buttonVariants } from "@/components/ui";
 import { logoUrl } from "@/lib/company-logo";
 import { InvoiceDocument } from "@/components/billing/invoice-document";
-import { stripeConfigured } from "@/lib/payments/stripe";
+import { confirmInvoiceCheckout, refreshClearingPayments, stripeConfigured } from "@/lib/payments/stripe";
 import { payInvoiceOnline } from "./pay-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Invoice", robots: { index: false, follow: false } };
 
 // What the client sees when they open the link in the invoice email. No sign-in needed.
-export default async function ClientInvoicePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string; pay?: string }> }) {
+export default async function ClientInvoicePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string; pay?: string; session_id?: string }> }) {
   const { token } = await params;
-  const { paid, pay } = await searchParams;
-  const found = await invoiceByToken(token);
+  const { paid, pay, session_id } = await searchParams;
+  let found = await invoiceByToken(token);
   if (!found) notFound();
+  // Back from Stripe, or a bank transfer still clearing: check with Stripe, then show the latest
+  if (stripeConfigured() && (session_id || found.invoice.onlinePaymentStatus === "processing")) {
+    try {
+      if (session_id) await confirmInvoiceCheckout(session_id, found.invoice.id);
+      else await refreshClearingPayments({ invoiceId: found.invoice.id });
+      found = (await invoiceByToken(token)) ?? found;
+    } catch (e) {
+      console.error("Payment check failed", e instanceof Error ? e.message : e);
+    }
+  }
   const { invoice: inv, company, job, previous } = found;
 
   // Count it as "viewed" only when it's not someone from the sender's own company looking

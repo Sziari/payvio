@@ -18,8 +18,10 @@ export async function startStripeSetup() {
     if (link.accountId !== company.stripeAccountId) await repo.updateCompany({ stripeAccountId: link.accountId });
     url = link.url;
   } catch (e) {
-    console.error("Stripe setup failed", e instanceof Error ? e.message : e);
-    redirect("/settings/connections?stripe=failed");
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("Stripe setup failed", msg);
+    // Stripe refuses to create company accounts until Connect is switched on for Payvio's account
+    redirect(/connect/i.test(msg) && /sign(ed)? up|platform|enable/i.test(msg) ? "/settings/connections?stripe=connect-off" : "/settings/connections?stripe=failed");
   }
   redirect(url);
 }

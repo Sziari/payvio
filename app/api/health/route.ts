@@ -19,6 +19,17 @@ export async function GET() {
       serverKeyProblem = e instanceof TypeError ? "key has characters that can't be sent (extra text pasted?)" : "request failed";
     }
   }
+  // Is Payvio's Stripe key accepted? (Says ok/failed only; never shows the key or any account data.)
+  let stripeKey: "ok" | "failed" | false = false;
+  if (setup.stripe) {
+    try {
+      const { stripe } = await import("@/lib/payments/stripe");
+      await stripe().balance.retrieve();
+      stripeKey = "ok";
+    } catch {
+      stripeKey = "failed";
+    }
+  }
   const body = {
     ok: !isDemo && serverKey === "ok",
     database: isDemo ? "demo" : "configured",
@@ -28,6 +39,7 @@ export async function GET() {
     bank: setup.plaid ? setup.plaidEnv : false,
     quickbooks: setup.quickbooks ? setup.quickbooksEnv : false,
     onlinePayments: setup.stripe ? setup.stripeMode : false,
+    stripeKey,
     paymentWebhook: setup.stripeWebhook,
     tokenEncryption: !!process.env.TOKEN_ENCRYPTION_KEY,
   };

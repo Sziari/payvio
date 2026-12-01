@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { requireContext } from "@/lib/data/context";
 import { logoUrl } from "@/lib/company-logo";
+import { clientOf } from "@/lib/estimates-client";
 import { estimateLabel } from "@/lib/estimates";
 import { Notice } from "@/components/ui";
 import { EstimateEditor } from "../../estimate-editor";
@@ -10,7 +11,7 @@ export default async function EditEstimatePage({ params, searchParams }: { param
   const { id, estId } = await params;
   const { saved } = await searchParams;
   const { repo } = await requireContext();
-  const [job, all, company] = await Promise.all([repo.getJob(id), repo.listEstimates(), repo.getCompany()]);
+  const [job, all, company, clients] = await Promise.all([repo.getJob(id), repo.listEstimates(), repo.getCompany(), repo.listClients()]);
   const est = all.find((e) => e.id === estId);
   if (!job || !est || est.jobId !== id) notFound();
   if (est.status !== "draft" && est.status !== "declined") redirect(`/jobs/${id}/estimates/${estId}`);
@@ -27,6 +28,7 @@ export default async function EditEstimatePage({ params, searchParams }: { param
         company={company}
         job={job}
         logoSrc={logoUrl(company.id, company.logoPath)}
+        client={clientOf(clients, job)}
         initial={estimateToForm(est)}
       />
     </>

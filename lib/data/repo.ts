@@ -120,7 +120,7 @@ export type NewCustomerInvoice = Pick<
 > & { publicToken: string };
 export type NewEstimate = Pick<
   Estimate,
-  "jobId" | "name" | "rows" | "paymentSchedule" | "summary" | "terms" | "coverPage" | "requireSignature" | "expiresOn" | "files" | "amountCents"
+  "jobId" | "name" | "rows" | "paymentSchedule" | "summary" | "terms" | "coverPage" | "requireSignature" | "expiresOn" | "files" | "format" | "amountCents"
 > & { publicToken: string };
 export type EstimateEvents = Partial<
   Pick<Estimate, "status" | "sentAt" | "sentTo" | "viewedAt" | "acceptedAt" | "acceptedByName" | "declinedAt" | "declineReason">

@@ -14,6 +14,29 @@ export type EstimateRow =
 /** One payment: a share of the estimate total, due at a milestone. */
 export type PaymentStep = { description: string; percent: number };
 
+/** What the client sees. Missing keys use the defaults below. */
+export type EstimateFormat = {
+  quantity: boolean; // Qty and unit columns
+  total: boolean; // Amount column
+  markup: boolean; // Markup % column (under Total)
+  unitPrice: boolean; // Unit price with markup (under Total)
+  groupPricing: boolean; // subtotal on each group heading (under Total)
+  paymentSchedule: boolean;
+  zeroItems: boolean; // lines that come to $0
+};
+
+export const defaultEstimateFormat: EstimateFormat = {
+  quantity: true,
+  total: true,
+  markup: false,
+  unitPrice: true,
+  groupPricing: true,
+  paymentSchedule: true,
+  zeroItems: true,
+};
+
+export const estimateFormat = (f: Partial<EstimateFormat> | null | undefined): EstimateFormat => ({ ...defaultEstimateFormat, ...(f ?? {}) });
+
 export type EstimateFile = { name: string; path: string; mime: string; size: number };
 
 export type Estimate = {
@@ -30,6 +53,7 @@ export type Estimate = {
   requireSignature: boolean; // add-on: e-signature
   expiresOn: string | null; // add-on
   files: EstimateFile[]; // add-on: additional files
+  format: Partial<EstimateFormat>; // how the client sees it
   amountCents: number;
   publicToken: string;
   sentAt: string | null;

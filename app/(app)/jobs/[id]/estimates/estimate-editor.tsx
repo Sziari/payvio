@@ -48,6 +48,7 @@ export function EstimateEditor({
   company,
   job,
   logoSrc,
+  client,
 }: {
   jobId: string;
   estId: string | null;
@@ -59,6 +60,7 @@ export function EstimateEditor({
   company: Company;
   job: Job;
   logoSrc: string | null;
+  client: { name: string; address: string | null } | null;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<"estimate" | "preview">("estimate");
@@ -122,6 +124,7 @@ export function EstimateEditor({
     declinedAt: null,
     declineReason: null,
     sentAt: null,
+    format: f.format,
     createdAt: new Date().toISOString(),
   };
 
@@ -160,9 +163,34 @@ export function EstimateEditor({
       {error && <Notice tone="danger">{error}</Notice>}
 
       {tab === "preview" ? (
-        <Card className="overflow-hidden">
-          <EstimateDocument est={preview} company={company} job={job} logoSrc={logoSrc} />
-        </Card>
+        <>
+          <Card className="p-5">
+            <h2 className="text-[15px] font-semibold">Format estimate</h2>
+            <p className="mt-0.5 text-sm text-muted">Choose what the client sees. Saved with the estimate.</p>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Show/hide columns</p>
+            <div className="mt-2 space-y-2.5">
+              <FormatToggle label="Line items" checked disabled />
+              <div className="space-y-2.5 pl-7">
+                <FormatToggle label="Quantity" checked={f.format.quantity} onChange={(v) => set("format", { ...f.format, quantity: v })} />
+                <FormatToggle label="Total" checked={f.format.total} onChange={(v) => set("format", { ...f.format, total: v })} />
+                <div className="space-y-2.5 pl-7">
+                  <FormatToggle label="Markup" checked={f.format.markup} disabled={!f.format.total} onChange={(v) => set("format", { ...f.format, markup: v })} />
+                  <FormatToggle label="Unit price" checked={f.format.unitPrice} disabled={!f.format.total} onChange={(v) => set("format", { ...f.format, unitPrice: v })} />
+                  <FormatToggle label="Sub-group pricing" checked={f.format.groupPricing} disabled={!f.format.total} onChange={(v) => set("format", { ...f.format, groupPricing: v })} />
+                </div>
+              </div>
+            </div>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-muted">Other settings</p>
+            <div className="mt-2 space-y-2.5">
+              <FormatToggle label="Show payment schedule" checked={f.format.paymentSchedule} disabled={!f.paymentEnabled} onChange={(v) => set("format", { ...f.format, paymentSchedule: v })} />
+              <FormatToggle label="Show $0 items" checked={f.format.zeroItems} onChange={(v) => set("format", { ...f.format, zeroItems: v })} />
+            </div>
+            <p className="mt-4 text-xs text-muted">Press Save draft to keep these settings.</p>
+          </Card>
+          <Card className="overflow-hidden">
+            <EstimateDocument est={preview} company={company} job={job} logoSrc={logoSrc} client={client} />
+          </Card>
+        </>
       ) : (
         <>
           <Card>
@@ -418,6 +446,24 @@ function Check({ label, checked, onChange, hint }: { label: string; checked: boo
         {label}
         {hint && <span className="block text-xs text-muted">{hint}</span>}
       </span>
+    </label>
+  );
+}
+
+function FormatToggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange?: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className={cn("flex w-fit items-center gap-3 text-[15px] font-medium", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange?.(!checked)}
+        className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", checked ? "bg-accent" : "bg-border")}
+      >
+        <span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow transition-all", checked ? "left-[22px]" : "left-0.5")} />
+      </button>
+      {label}
     </label>
   );
 }

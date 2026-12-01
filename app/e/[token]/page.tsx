@@ -18,7 +18,7 @@ export default async function ClientEstimatePage({ params }: { params: Promise<{
   const { token } = await params;
   const found = await estimateByToken(token);
   if (!found) notFound();
-  const { est, company, job } = found;
+  const { est, company, job, client } = found;
 
   const ctx = await loadContext();
   const isSender = !!ctx.repo && !!(await ctx.repo.getEstimate(est.id));
@@ -50,7 +50,7 @@ export default async function ClientEstimatePage({ params }: { params: Promise<{
           </div>
         </div>
         <div className="overflow-hidden rounded-2xl border border-border shadow-card">
-          <EstimateDocument est={est} company={company} job={job} logoSrc={logoUrl(company.id, company.logoPath)} fileHref={(i) => `/api/e/${token}/files/${i}`} />
+          <EstimateDocument est={est} company={company} job={job} client={client} logoSrc={logoUrl(company.id, company.logoPath)} fileHref={(i) => `/api/e/${token}/files/${i}`} />
         </div>
         <p className="text-center text-xs text-muted">Sent with {brand.name}</p>
       </div>

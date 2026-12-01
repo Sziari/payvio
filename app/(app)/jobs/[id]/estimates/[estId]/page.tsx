@@ -3,6 +3,7 @@ import { requireContext } from "@/lib/data/context";
 import { appUrl } from "@/lib/env";
 import { emailSendingConfigured } from "@/lib/email/send";
 import { logoUrl } from "@/lib/company-logo";
+import { clientOf } from "@/lib/estimates-client";
 import { estimateLabel, estimateStatus } from "@/lib/estimates";
 import { todayISO } from "@/lib/dates";
 import { Badge, Card } from "@/components/ui";
@@ -52,7 +53,7 @@ export default async function EstimatePage({
         </p>
       )}
       <Card className="overflow-hidden">
-        <EstimateDocument est={est} company={company} job={job} logoSrc={logoUrl(company.id, company.logoPath)} fileHref={(i) => `/api/estimates/${est.id}/files/${i}`} />
+        <EstimateDocument est={est} company={company} job={job} client={clientOf(clients, job)} logoSrc={logoUrl(company.id, company.logoPath)} fileHref={(i) => `/api/estimates/${est.id}/files/${i}`} />
       </Card>
     </>
   );

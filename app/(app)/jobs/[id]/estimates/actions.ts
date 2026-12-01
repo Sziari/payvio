@@ -9,7 +9,7 @@ import { appUrl } from "@/lib/env";
 import { isValidISODate } from "@/lib/dates";
 import { formatMoney, toCents } from "@/lib/money";
 import { isValidEmail } from "@/lib/customer-invoices";
-import { estimateLabel, estimateToSov, estimateTotals, type Estimate, type EstimateRow, type PaymentStep } from "@/lib/estimates";
+import { estimateFormat, estimateLabel, estimateToSov, estimateTotals, type Estimate, type EstimateFormat, type EstimateRow, type PaymentStep } from "@/lib/estimates";
 import { sovTotal } from "@/lib/schedule-of-values";
 import { estimateFileType, removeEstimateFile, storeEstimateFile } from "@/lib/estimate-files";
 import { emailSendingConfigured, escapeHtml, sendEmail } from "@/lib/email/send";
@@ -29,6 +29,7 @@ export type EstimateForm = {
   requireSignature: boolean;
   expiresEnabled: boolean;
   expiresOn: string;
+  format: EstimateFormat;
 };
 
 type Repo = Awaited<ReturnType<typeof requireContext>>["repo"];
@@ -94,6 +95,9 @@ function parse(f: EstimateForm) {
     coverPage: !!f.coverPage,
     requireSignature: !!f.requireSignature,
     expiresOn: expiresOn || null,
+    format: (Object.fromEntries(
+      Object.entries(estimateFormat(null)).map(([k, d]) => [k, typeof f.format?.[k as keyof EstimateFormat] === "boolean" ? f.format[k as keyof EstimateFormat] : d]),
+    ) as EstimateFormat),
     amountCents: estimateTotals(rows).totalCents,
   };
 }
@@ -247,6 +251,7 @@ export async function duplicateEstimate(id: string): Promise<Result> {
     requireSignature: est.requireSignature,
     expiresOn: null,
     files: [],
+    format: est.format,
     amountCents: est.amountCents,
     publicToken: randomBytes(24).toString("base64url"),
   });

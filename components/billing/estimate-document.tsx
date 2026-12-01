@@ -1,4 +1,4 @@
-import { estimateLabel, estimateTotals, paymentAmounts, priceRows, type Estimate } from "@/lib/estimates";
+import { estimateFormat, estimateLabel, estimateTotals, paymentAmounts, priceRows, type Estimate } from "@/lib/estimates";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { businessLines } from "@/lib/invoices/business-lines";
@@ -7,7 +7,7 @@ import type { Company, Job } from "@/lib/types";
 export type EstimateDocData = Pick<
   Estimate,
   | "number" | "name" | "status" | "rows" | "paymentSchedule" | "summary" | "terms" | "coverPage" | "requireSignature"
-  | "expiresOn" | "files" | "acceptedAt" | "acceptedByName" | "declinedAt" | "declineReason" | "sentAt" | "createdAt"
+  | "expiresOn" | "files" | "format" | "acceptedAt" | "acceptedByName" | "declinedAt" | "declineReason" | "sentAt" | "createdAt"
 >;
 
 /** The estimate as the client sees it (also the editor's Preview tab). Works on the server and in the browser. */
@@ -17,14 +17,22 @@ export function EstimateDocument({
   job,
   logoSrc,
   fileHref,
+  client,
 }: {
   est: EstimateDocData;
   company: Company;
   job: Job | null;
   logoSrc: string | null;
   fileHref?: (index: number) => string;
+  client?: { name: string; address: string | null } | null;
 }) {
-  const priced = priceRows(est.rows);
+  const fmt = estimateFormat(est.format);
+  // $0 lines can be hidden; group headings always stay
+  const priced = priceRows(est.rows).filter((r) => fmt.zeroItems || r.type === "group" || r.totalCents !== 0);
+  const showUnitPrice = fmt.total && fmt.unitPrice;
+  const showMarkup = fmt.total && fmt.markup;
+  const cols = 1 + (fmt.quantity ? 2 : 0) + (showUnitPrice ? 1 : 0) + (showMarkup ? 1 : 0) + (fmt.total ? 1 : 0);
+  const clientName = client?.name ?? job?.customer ?? null;
   const totals = estimateTotals(est.rows);
   const date = formatDate((est.sentAt ?? est.createdAt).slice(0, 10), "numeric");
   // Items after a group heading are indented under it
@@ -50,7 +58,7 @@ export function EstimateDocument({
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#6b7280]">Estimate {estimateLabel(est.number)}</p>
             <p className="mt-3 text-4xl font-extrabold leading-tight tracking-tight">{est.name}</p>
             {job && <p className="mt-3 text-lg">{[job.name, [job.address, job.city].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>}
-            {job?.customer && <p className="mt-1 text-lg">Prepared for {job.customer}</p>}
+            {clientName && <p className="mt-1 text-lg">Prepared for {clientName}</p>}
           </div>
           <div className="flex flex-wrap items-end justify-between gap-4 text-sm">
             <div>
@@ -67,7 +75,8 @@ export function EstimateDocument({
       <section className="p-6 sm:p-10">
         <div className="flex items-start justify-between gap-6">
           <div className="min-w-0">
-            <p className="text-3xl font-extrabold tracking-tight">Estimate {estimateLabel(est.number)}</p>
+            <p className="text-lg font-bold">Estimate {estimateLabel(est.number)}</p>
+            <p className="mt-1 text-3xl font-extrabold tracking-tight">{est.name}</p>
             <p className="mt-2 font-bold">{company.name}</p>
             {businessLines(company).map((l) => (
               <p key={l} className="leading-snug">{l}</p>
@@ -82,15 +91,16 @@ export function EstimateDocument({
         <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y-2 border-[#18202f] py-4 sm:grid-cols-[1fr_1fr_0.5fr_0.5fr]">
           <div>
             <p className="text-xs font-semibold">Prepared for</p>
-            <p className="mt-1 text-base font-bold">{job?.customer ?? "-"}</p>
+            <p className="mt-1 text-base font-bold">{clientName ?? "-"}</p>
+            {client?.address && <p className="whitespace-pre-line text-xs">{client.address}</p>}
           </div>
           <div>
-            <p className="text-xs font-semibold">Project</p>
-            <p className="mt-1 text-base font-bold">{est.name}</p>
-            {job && (job.address || job.city) && <p className="text-xs">{[job.address, job.city].filter(Boolean).join(", ")}</p>}
+            <p className="text-xs font-semibold">Address</p>
+            <p className="mt-1 text-base font-bold">{job?.address || job?.name || "-"}</p>
+            {job?.city && <p className="text-xs">{job.city}</p>}
           </div>
           <div>
-            <p className="text-xs font-semibold">Date</p>
+            <p className="text-xs font-semibold">{est.sentAt ? "Sent on" : "Date"}</p>
             <p className="mt-1 text-base font-bold">{date}</p>
           </div>
           <div>
@@ -111,17 +121,19 @@ export function EstimateDocument({
             <thead>
               <tr className="border-b-2 border-[#18202f] text-right [&>th]:pb-2.5 [&>th]:pl-4 [&>th]:font-semibold">
                 <th className="!pl-0 text-left">Description</th>
-                <th>Qty</th>
-                <th className="text-left">Unit</th>
-                <th>Amount</th>
+                {fmt.quantity && <th>Qty</th>}
+                {fmt.quantity && <th className="text-left">Unit</th>}
+                {showUnitPrice && <th>Unit price</th>}
+                {showMarkup && <th>Markup</th>}
+                {fmt.total && <th>Amount</th>}
               </tr>
             </thead>
             <tbody>
               {priced.map((r, i) =>
                 r.type === "group" ? (
                   <tr key={i} className="border-b border-[#18202f]/80 text-sm font-bold [&>td]:pb-2 [&>td]:pt-4">
-                    <td colSpan={3}>{r.description}</td>
-                    <td className="text-right">{formatMoney(groupTotal(i))}</td>
+                    <td colSpan={fmt.total ? cols - 1 : cols}>{r.description}</td>
+                    {fmt.total && <td className="text-right">{fmt.groupPricing ? formatMoney(groupTotal(i)) : ""}</td>}
                   </tr>
                 ) : (
                   <tr key={i} className="border-b border-[#18202f]/30 text-right [&>td]:py-2.5 [&>td]:pl-4">
@@ -129,14 +141,16 @@ export function EstimateDocument({
                       {r.description}
                       {r.type === "fee" && <span className="text-[#6b7280]"> ({r.percent}%)</span>}
                     </td>
-                    <td>{r.type === "item" ? r.quantity : ""}</td>
-                    <td className="text-left">{r.type === "item" ? (r.unit ?? "") : ""}</td>
-                    <td>{formatMoney(r.totalCents)}</td>
+                    {fmt.quantity && <td>{r.type === "item" ? r.quantity : ""}</td>}
+                    {fmt.quantity && <td className="text-left">{r.type === "item" ? (r.unit ?? "") : ""}</td>}
+                    {showUnitPrice && <td>{r.type === "item" && r.quantity ? formatMoney(Math.round(r.totalCents / r.quantity)) : ""}</td>}
+                    {showMarkup && <td>{r.type === "item" ? `${r.markupPercent}%` : ""}</td>}
+                    {fmt.total && <td>{formatMoney(r.totalCents)}</td>}
                   </tr>
                 ),
               )}
               <tr className="border-t-[3px] border-[#18202f] text-right font-bold [&>td]:py-3">
-                <td className="text-left" colSpan={3}>
+                <td className="text-left" colSpan={Math.max(cols - 1, 1)}>
                   Estimate total
                 </td>
                 <td className="text-base">{formatMoney(totals.totalCents)}</td>
@@ -145,7 +159,7 @@ export function EstimateDocument({
           </table>
         </div>
 
-        {est.paymentSchedule && est.paymentSchedule.length > 0 && (
+        {fmt.paymentSchedule && est.paymentSchedule && est.paymentSchedule.length > 0 && (
           <div className="mt-8">
             <p className="text-sm font-semibold">Payment schedule</p>
             <table className="tabular mt-2 w-full text-sm">

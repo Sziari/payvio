@@ -1,5 +1,5 @@
 import { centsToInput } from "@/lib/money";
-import type { Estimate, EstimateRow } from "@/lib/estimates";
+import { estimateFormat, type Estimate, type EstimateRow } from "@/lib/estimates";
 import type { EstimateForm } from "./actions";
 
 export function rowsToForm(rows: EstimateRow[]): EstimateForm["rows"] {
@@ -26,5 +26,6 @@ export function estimateToForm(e: Estimate): EstimateForm {
     requireSignature: e.requireSignature,
     expiresEnabled: !!e.expiresOn,
     expiresOn: e.expiresOn ?? "",
+    format: estimateFormat(e.format),
   };
 }

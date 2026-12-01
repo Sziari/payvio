@@ -11,13 +11,17 @@ import type { Company, Job } from "@/lib/types";
 
 const TOKEN = /^[A-Za-z0-9_-]{20,100}$/;
 
-export async function estimateByToken(token: string): Promise<{ est: Estimate; company: Company; job: Job | null } | null> {
+type ClientInfo = { name: string; address: string | null } | null;
+
+export async function estimateByToken(token: string): Promise<{ est: Estimate; company: Company; job: Job | null; client: ClientInfo } | null> {
   if (!TOKEN.test(token)) return null;
   if (isDemo) {
     const s = demoStore();
     const est = s.estimates.find((e) => e.publicToken === token && e.status !== "draft");
     if (!est) return null;
-    return { est, company: s.company, job: s.jobs.find((j) => j.id === est.jobId) ?? null };
+    const job = s.jobs.find((j) => j.id === est.jobId) ?? null;
+    const c = job ? s.clients.find((x) => x.id === job.clientId) : undefined;
+    return { est, company: s.company, job, client: c ? { name: c.name, address: c.address } : job?.customer ? { name: job.customer, address: null } : null };
   }
   const db = createSupabaseAdmin();
   const { data: row } = await db.from("estimates").select("*").eq("public_token", token).neq("status", "draft").maybeSingle();
@@ -27,7 +31,12 @@ export async function estimateByToken(token: string): Promise<{ est: Estimate; c
     db.from("jobs").select("*").eq("id", row.job_id).eq("company_id", row.company_id).maybeSingle(),
   ]);
   if (!c) return null;
-  return { est: map.estimate(row), company: map.company(c), job: j ? map.job(j) : null };
+  // Only the client's name and address (shown on the estimate)
+  const { data: cl } = j?.client_id
+    ? await db.from("clients").select("name, address").eq("id", j.client_id).eq("company_id", row.company_id).maybeSingle()
+    : { data: null };
+  const client: ClientInfo = cl ? { name: cl.name, address: cl.address } : j?.customer ? { name: j.customer, address: null } : null;
+  return { est: map.estimate(row), company: map.company(c), job: j ? map.job(j) : null, client };
 }
 
 export async function markEstimateViewed(token: string): Promise<void> {

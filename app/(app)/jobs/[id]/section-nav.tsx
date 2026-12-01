@@ -10,6 +10,7 @@ export function JobSectionNav({ jobId, invoiceCount, billCount }: { jobId: strin
   const base = `/jobs/${jobId}`;
   const items: { href: string; label: string; sub?: string; icon?: React.ReactNode; count?: number; active: boolean }[] = [
     { href: base, label: "Overview", active: pathname === base },
+    { href: `${base}/contract`, label: "Prime contract", active: pathname.startsWith(`${base}/contract`) },
     {
       href: `${base}/bills`,
       label: "Supplier bills",

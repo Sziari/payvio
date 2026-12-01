@@ -49,7 +49,7 @@ export const map = {
     address: r.address, phone: r.phone, createdAt: r.created_at,
   }),
   job: (r: Row): Job => ({
-    id: r.id, name: r.name, jobNumber: r.job_number, address: r.address, city: r.city, customer: r.customer, clientId: r.client_id ?? null,
+    id: r.id, name: r.name, jobNumber: r.job_number, address: r.address, city: r.city, customer: r.customer, clientId: r.client_id ?? null, scheduleOfValues: r.schedule_of_values ?? [],
     contractCents: num(r.contract_cents), budgets: r.budgets ?? {}, archived: r.archived, createdAt: r.created_at,
   }),
   vendor: (r: Row): Vendor => ({ id: r.id, name: r.name, qboVendorId: r.qbo_vendor_id }),
@@ -101,7 +101,7 @@ const COLUMN: Record<string, string> = {
   email: "email", showEmailOnDocuments: "show_email_on_documents", address2: "address2", zip: "zip",
   licenseNumber: "license_number", defaultInvoiceMemo: "default_invoice_memo",
   defaultPaymentTermsDays: "default_payment_terms_days", defaultRetentionPercent: "default_retention_percent",
-  clientType: "client_type", additionalEmails: "additional_emails", clientId: "client_id",
+  clientType: "client_type", additionalEmails: "additional_emails", clientId: "client_id", scheduleOfValues: "schedule_of_values",
   jobNumber: "job_number", customer: "customer", contractCents: "contract_cents", budgets: "budgets", archived: "archived",
   qboVendorId: "qbo_vendor_id",
   vendorId: "vendor_id", vendorName: "vendor_name", invoiceNumber: "invoice_number", invoiceDate: "invoice_date",

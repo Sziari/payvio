@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { costTypes } from "@/config/workflows";
 import { features } from "@/config/features";
 import {
@@ -15,10 +15,27 @@ import {
 import { centsToInput } from "@/lib/money";
 import type { Client, Job } from "@/lib/types";
 import { ClientPicker } from "./client-picker";
+import { SovEditor } from "./sov-editor";
+import type { SovLine } from "@/lib/schedule-of-values";
+import { formatMoney } from "@/lib/money";
 import { saveJob } from "./actions";
 
-export function JobForm({ job, clients }: { job?: Job; clients: Client[] }) {
+export function JobForm({
+  job,
+  clients,
+  sov,
+  billed,
+}: {
+  job?: Job;
+  clients: Client[];
+  sov: SovLine[];
+  billed: Record<string, number>;
+}) {
   const [state, action, pending] = useActionState(saveJob, undefined);
+  const [sovTotal, setSovTotal] = useState({
+    cents: sov.reduce((t, l) => t + l.scheduledValueCents, 0),
+    lines: sov.length,
+  });
   return (
     <form action={action} className="space-y-6">
       {job && <input type="hidden" name="id" value={job.id} />}
@@ -67,15 +84,41 @@ export function JobForm({ job, clients }: { job?: Job; clients: Client[] }) {
               placeholder="Dixon"
             />
           </Field>
-          <Field label="Contract amount ($)">
-            <Input
-              name="contract"
-              inputMode="decimal"
-              defaultValue={centsToInput(job?.contractCents)}
-              placeholder="185000"
-            />
-          </Field>
+          {sovTotal.lines > 0 ? (
+            <Field
+              label="Contract amount"
+              hint="The total of the schedule of values below."
+            >
+              <p className="tabular flex h-11 items-center rounded-xl bg-surface-2 px-3.5 font-semibold">
+                {formatMoney(sovTotal.cents)}
+              </p>
+            </Field>
+          ) : (
+            <Field
+              label="Contract amount ($)"
+              hint="Or add a schedule of values below and it adds up for you."
+            >
+              <Input
+                name="contract"
+                inputMode="decimal"
+                defaultValue={centsToInput(job?.contractCents)}
+                placeholder="185000"
+              />
+            </Field>
+          )}
         </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Schedule of values"
+          description="Break the contract into the lines you'll bill against, for example Mobilization, Foundations, Slab. Every invoice for this job starts from these lines."
+        />
+        <SovEditor
+          initial={sov}
+          billed={billed}
+          onTotal={(cents, lines) => setSovTotal({ cents, lines })}
+        />
       </Card>
 
       {features.jobBudgets && (

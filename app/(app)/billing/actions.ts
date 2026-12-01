@@ -21,6 +21,7 @@ import {
 } from "@/lib/customer-invoices";
 import { emailSendingConfigured, escapeHtml, sendEmail } from "@/lib/email/send";
 import { renderCustomerInvoicePdf } from "@/lib/invoices/customer-pdf";
+import { mergeIntoSov, sovTotal } from "@/lib/schedule-of-values";
 
 export type Result = { ok: true; id?: string; message?: string } | { ok: false; error: string };
 
@@ -35,7 +36,7 @@ const Form = z.object({
   retentionPercent: z.string().max(10),
   notes: z.string().max(2000),
   lines: z
-    .array(z.object({ key: z.string().max(60), description: z.string().max(500), scheduledValue: z.string().max(20), amount: z.string().max(20) }))
+    .array(z.object({ key: z.string().max(320), description: z.string().max(500), scheduledValue: z.string().max(20), amount: z.string().max(20) }))
     .max(200),
 });
 export type CustomerInvoiceForm = z.infer<typeof Form>;
@@ -68,7 +69,7 @@ function parse(data: CustomerInvoiceForm, previous: Record<string, number>): Omi
     const amount = l.amount.trim() === "" ? 0 : toCents(l.amount);
     if (amount === null) return `Check the amount for this period on "${description}".`;
     // Older lines have no key and match earlier invoices by description
-    const key = !l.key ? undefined : /^[\w-]{1,60}$/.test(l.key) ? l.key : randomBytes(8).toString("hex");
+    const key = !l.key ? undefined : l.key.length <= 320 ? l.key : randomBytes(8).toString("hex");
     const before = previous[lineKey({ key, description })] ?? 0;
     if (before + amount > scheduled)
       return `"${description}" would be billed past its scheduled value. ${formatMoney(Math.max(scheduled - before, 0))} is left to bill on it.`;
@@ -108,6 +109,9 @@ export async function saveCustomerInvoice(id: string | null, jobId: string, data
   const earlier = earlierInvoices(existing ?? { id: "", jobId, number: Number.MAX_SAFE_INTEGER }, all);
   const fields = parse(data, billedByLine(earlier));
   if (typeof fields === "string") return { ok: false, error: fields };
+  // The job's schedule of values follows the invoice (new lines, renamed lines, changed values)
+  const sov = mergeIntoSov(job.scheduleOfValues ?? [], fields.lineItems);
+  await repo.updateJob(jobId, { scheduleOfValues: sov, contractCents: sovTotal(sov) });
   if (id && existing) {
     if (existing.status !== "draft") return { ok: false, error: "Sent invoices can't be edited. Void it and make a copy instead." };
     await repo.updateCustomerInvoice(id, { ...fields, jobId });

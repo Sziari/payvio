@@ -8,8 +8,48 @@ import { toCents } from "@/lib/money";
 import { features } from "@/config/features";
 import { clientTypes } from "@/config/clients";
 import type { Client } from "@/lib/types";
+import { randomBytes } from "node:crypto";
+import { billedByLine } from "@/lib/customer-invoices";
+import { sovTotal, type SovLine } from "@/lib/schedule-of-values";
+import { formatMoney } from "@/lib/money";
 
 export type JobFormState = { error?: string } | undefined;
+
+type Repo = Awaited<ReturnType<typeof requireContext>>["repo"];
+
+/** What's been billed on each line of a job (sent and paid invoices). */
+async function billedOnJob(repo: Repo, jobId: string): Promise<Record<string, number>> {
+  const invoices = (await repo.listCustomerInvoices()).filter((i) => i.jobId === jobId && (i.status === "sent" || i.status === "paid"));
+  return billedByLine(invoices);
+}
+
+/** Read and check the schedule of values sent by the form. Returns the lines, or an error message. */
+function parseSov(raw: string, billed: Record<string, number>): SovLine[] | string {
+  let rows: unknown;
+  try {
+    rows = JSON.parse(raw || "[]");
+  } catch {
+    return "The schedule of values couldn't be read. Try again.";
+  }
+  if (!Array.isArray(rows) || rows.length > 200) return "The schedule of values couldn't be read. Try again.";
+  const lines: SovLine[] = [];
+  for (const r of rows as Record<string, unknown>[]) {
+    const description = String(r?.description ?? "").trim().slice(0, 300);
+    const valueText = String(r?.scheduledValue ?? "");
+    if (!description && !valueText.trim()) continue;
+    if (!description) return "Every schedule of values line needs a description.";
+    const value = toCents(valueText);
+    if (value === null || value < 0) return `Add the scheduled value for "${description}".`;
+    const key = typeof r.key === "string" && r.key.length > 0 && r.key.length <= 320 ? r.key : randomBytes(8).toString("hex");
+    const done = billed[key] ?? 0;
+    if (value < done) return `"${description}" has already been billed ${formatMoney(done)}, so its value can't be less than that.`;
+    lines.push({ key, description, scheduledValueCents: value, changeOrder: r.changeOrder === true });
+  }
+  const kept = new Set(lines.map((l) => l.key));
+  if (Object.entries(billed).some(([k, c]) => c !== 0 && !kept.has(k)))
+    return "A line that's already been billed was removed. It has to stay on the schedule of values.";
+  return lines;
+}
 
 export async function saveJob(_prev: JobFormState, form: FormData): Promise<JobFormState> {
   const { repo } = await requireContext();
@@ -30,6 +70,9 @@ export async function saveJob(_prev: JobFormState, form: FormData): Promise<JobF
   const client = clientId ? (await repo.listClients()).find((c) => c.id === clientId) : undefined;
   if (clientId && !client) return { error: "That client couldn't be found. Pick it again." };
 
+  const sov = parseSov(String(form.get("sov") ?? "[]"), id ? await billedOnJob(repo, id) : {});
+  if (typeof sov === "string") return { error: sov };
+
   const text = (k: string) => String(form.get(k) ?? "").trim() || null;
   const input = {
     name,
@@ -38,7 +81,9 @@ export async function saveJob(_prev: JobFormState, form: FormData): Promise<JobF
     city: text("city"),
     clientId: client?.id ?? null,
     customer: client?.name ?? null,
-    contractCents: contract ?? 0,
+    // With a schedule of values, the contract amount is its total
+    contractCents: sov.length ? sovTotal(sov) : (contract ?? 0),
+    scheduleOfValues: sov,
   };
 
   let jobId = id;
@@ -48,6 +93,22 @@ export async function saveJob(_prev: JobFormState, form: FormData): Promise<JobF
 
   revalidatePath("/jobs");
   redirect(`/jobs/${jobId}`);
+}
+
+export type SovFormState = { error?: string } | undefined;
+
+/** Save just the schedule of values (from the job's Prime contract page). */
+export async function saveScheduleOfValues(_prev: SovFormState, form: FormData): Promise<SovFormState> {
+  const { repo } = await requireContext();
+  const id = String(form.get("id") ?? "");
+  const job = await repo.getJob(id);
+  if (!job) return { error: "Job not found." };
+  const sov = parseSov(String(form.get("sov") ?? "[]"), await billedOnJob(repo, id));
+  if (typeof sov === "string") return { error: sov };
+  await repo.updateJob(id, { scheduleOfValues: sov, ...(sov.length ? { contractCents: sovTotal(sov) } : {}) });
+  revalidatePath("/jobs");
+  revalidatePath(`/jobs/${id}`, "layout");
+  redirect(`/jobs/${id}/contract`);
 }
 
 export async function setJobArchived(id: string, archived: boolean) {

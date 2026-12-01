@@ -53,6 +53,11 @@ export function buildSampleData(today = todayISO()): SampleData {
     {
       id: "job-dixon", name: "Dixon Warehouse Slab", jobNumber: "2401", address: "2700 Plaza Ct", city: "Dixon",
       customer: "Westbrook Builders", contractCents: 18_500_000, archived: false, createdAt: created,
+      scheduleOfValues: [
+        { key: "sov-a", description: "Mobilization", scheduledValueCents: 1_500_000 },
+        { key: "sov-b", description: "Warehouse slab, 3 pours", scheduledValueCents: 14_000_000 },
+        { key: "sov-c", description: "Loading dock aprons", scheduledValueCents: 3_000_000 },
+      ],
       budgets: { Material: 6_000_000, Trucking: 800_000, "Equipment rental": 600_000, Labor: 7_000_000 },
     },
     {
@@ -63,6 +68,12 @@ export function buildSampleData(today = todayISO()): SampleData {
     {
       id: "job-vacaville", name: "Vacaville Medical Office", jobNumber: "2403", address: "455 Nut Tree Rd", city: "Vacaville",
       customer: "Summit General Contractors", contractCents: 24_000_000, archived: false, createdAt: created,
+      scheduleOfValues: [
+        { key: "sov-1", description: "Mobilization", scheduledValueCents: 1_200_000 },
+        { key: "sov-2", description: "Foundations and footings", scheduledValueCents: 8_000_000 },
+        { key: "sov-3", description: "Slab on grade, level 1", scheduledValueCents: 7_400_000 },
+        { key: "sov-4", description: "Site flatwork and curbs", scheduledValueCents: 7_400_000 },
+      ],
       budgets: { Material: 8_000_000, Trucking: 1_000_000, "Equipment rental": 900_000, Labor: 9_500_000, Subcontract: 1_500_000 },
     },
     {

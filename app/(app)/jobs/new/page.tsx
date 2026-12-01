@@ -8,7 +8,7 @@ export default async function NewJobPage() {
   return (
     <>
       <PageHeader title="Add a job" description="Name the job, pick the client, and add the contract amount." />
-      <JobForm clients={clients} />
+      <JobForm clients={clients} sov={[]} billed={{}} />
     </>
   );
 }

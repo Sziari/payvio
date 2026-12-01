@@ -17,7 +17,7 @@ describe("database column mapping", () => {
 
   it("knows every job and client field", () => {
     const job: Required<NewJob> = {
-      name: "", jobNumber: null, address: null, city: null, customer: null, clientId: null, contractCents: 0, budgets: {}, archived: false,
+      name: "", jobNumber: null, address: null, city: null, customer: null, clientId: null, contractCents: 0, scheduleOfValues: [], budgets: {}, archived: false,
     };
     const client: Required<NewClient> = { name: "", email: null, clientType: null, additionalEmails: [], address: null, phone: null };
     expect(() => toColumns(job)).not.toThrow();

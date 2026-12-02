@@ -5,7 +5,10 @@ import "server-only";
 // to giving the user a link and PDF to send from their own email.
 
 export function emailSendingConfigured() {
-  return !!process.env.POSTMARK_SERVER_TOKEN?.trim() && !!process.env.POSTMARK_FROM_EMAIL?.trim();
+  return (
+    !!process.env.POSTMARK_SERVER_TOKEN?.trim() &&
+    !!process.env.POSTMARK_FROM_EMAIL?.trim()
+  );
 }
 
 export type OutgoingEmail = {
@@ -19,36 +22,54 @@ export type OutgoingEmail = {
 };
 
 export async function sendEmail(email: OutgoingEmail): Promise<void> {
-  if (!emailSendingConfigured()) throw new Error("Email sending isn't set up yet.");
+  if (!emailSendingConfigured())
+    throw new Error("Email sending isn't set up yet.");
   const fromName = email.fromName.replace(/["<>\r\n]/g, "").slice(0, 80);
-  const res = await fetch("https://api.postmarkapp.com/email", {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      "X-Postmark-Server-Token": process.env.POSTMARK_SERVER_TOKEN!.trim(),
-    },
-    body: JSON.stringify({
-      From: `"${fromName} via Payvio" <${process.env.POSTMARK_FROM_EMAIL!.trim()}>`,
-      To: email.to,
-      ReplyTo: email.replyTo || undefined,
-      Subject: email.subject.replace(/[\r\n]/g, " ").slice(0, 200),
-      TextBody: email.text,
-      HtmlBody: email.html,
-      MessageStream: "outbound",
-      Attachments: (email.attachments ?? []).map((a) => ({
-        Name: a.name,
-        ContentType: a.contentType,
-        Content: Buffer.from(a.bytes).toString("base64"),
-      })),
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch("https://api.postmarkapp.com/email", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "X-Postmark-Server-Token": process.env.POSTMARK_SERVER_TOKEN!.trim(),
+      },
+      body: JSON.stringify({
+        From: `"${fromName} via Payvio" <${process.env.POSTMARK_FROM_EMAIL!.trim()}>`,
+        To: email.to,
+        ReplyTo: email.replyTo || undefined,
+        Subject: email.subject.replace(/[\r\n]/g, " ").slice(0, 200),
+        TextBody: email.text,
+        HtmlBody: email.html,
+        MessageStream: "outbound",
+        Attachments: (email.attachments ?? []).map((a) => ({
+          Name: a.name,
+          ContentType: a.contentType,
+          Content: Buffer.from(a.bytes).toString("base64"),
+        })),
+      }),
+    });
+  } catch {
+    throw new Error(
+      "Couldn't reach the email service. Please try again in a minute.",
+    );
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body?.Message ? `Email not sent: ${body.Message}` : `Email not sent (error ${res.status}).`);
+    throw new Error(
+      body?.Message
+        ? `Email not sent: ${body.Message}`
+        : `Email not sent (error ${res.status}).`,
+    );
   }
 }
 
 export function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  return s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ]!,
+  );
 }

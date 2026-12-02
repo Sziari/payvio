@@ -86,6 +86,11 @@ export function InvoiceActions(p: Props) {
                   <Copy className="size-4" /> Copy client link
                 </button>
               )}
+              {p.emailReady && (p.status === "draft" || p.status === "sent") && p.canManage && (
+                <button className={menuItem} onClick={() => { setMenu(false); setPanel("send"); }}>
+                  <Send className="size-4" /> Send with a message or to another email
+                </button>
+              )}
               <button className={menuItem} onClick={() => run(() => duplicateInvoice(p.id), (r) => r.ok && r.id && router.push(`/jobs/${p.jobId}/invoices/${r.id}`))}>
                 <Copy className="size-4" /> Duplicate as new draft
               </button>
@@ -115,8 +120,17 @@ export function InvoiceActions(p: Props) {
           </Link>
         )}
         {(p.status === "draft" || p.status === "sent") && p.canManage && (
-          <Button variant={p.status === "draft" ? "accent" : "outline"} onClick={() => setPanel(panel === "send" ? null : "send")}>
-            <Send /> {p.status === "draft" ? "Send invoice" : "Send again"}
+          <Button
+            variant={p.status === "draft" ? "accent" : "outline"}
+            disabled={pending}
+            onClick={() =>
+              // Email is set up and the client's email is on the invoice: one click sends it
+              p.emailReady && p.billToEmail
+                ? run(() => sendCustomerInvoice(p.id, p.billToEmail!, ""))
+                : setPanel(panel === "send" ? null : "send")
+            }
+          >
+            <Send /> {pending ? "Sending..." : p.status === "draft" ? (p.emailReady && p.billToEmail ? `Send to ${p.billToEmail}` : "Send invoice") : "Send again"}
           </Button>
         )}
         {p.status === "sent" && p.canManage && (

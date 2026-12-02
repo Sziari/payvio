@@ -16,6 +16,7 @@ import {
   invoiceTotals,
   isValidEmail,
   lineKey,
+  scheduledValue,
   type CustomerInvoice,
   type CustomerLineItem,
 } from "@/lib/customer-invoices";
@@ -134,6 +135,18 @@ async function loadInvoice(id: string) {
 }
 
 /** After sending: status, timeline, and the expected payment in the cash forecast. */
+/** Before sending: earlier invoices may have been sent since this one was saved. Never bill past a line's value. */
+async function overbilledError(repo: Awaited<ReturnType<typeof requireContext>>["repo"], inv: CustomerInvoice): Promise<string | null> {
+  const previous = billedByLine(earlierInvoices(inv, await repo.listCustomerInvoices()));
+  for (const l of inv.lineItems) {
+    const before = previous[lineKey(l)] ?? 0;
+    const value = scheduledValue(l);
+    if (l.amountCents > 0 && before + l.amountCents > value)
+      return `"${l.description}" would be billed past its value: ${formatMoney(before)} was already billed on earlier invoices, and ${formatMoney(Math.max(value - before, 0))} is left. Edit this invoice before sending it.`;
+  }
+  return null;
+}
+
 async function markSent(
   repo: Awaited<ReturnType<typeof requireContext>>["repo"],
   inv: CustomerInvoice,
@@ -158,6 +171,10 @@ export async function sendCustomerInvoice(id: string, to: string, message: strin
   if (inv.status === "void") return { ok: false, error: "This invoice is void." };
   if (!isValidEmail(to)) return { ok: false, error: "Enter the client's email address." };
   if (!emailSendingConfigured()) return { ok: false, error: "Email sending isn't set up yet. Use 'Send it yourself' instead." };
+  if (inv.status === "draft") {
+    const over = await overbilledError(repo, inv);
+    if (over) return { ok: false, error: over };
+  }
 
   const company = await repo.getCompany();
   const job = inv.jobId ? await repo.getJob(inv.jobId) : null;
@@ -197,6 +214,10 @@ export async function markSentManually(id: string, to: string, how: "own_email" 
   if (!canManage(user.role)) return { ok: false, error: "Only the owner or office manager can send invoices." };
   if (inv.status === "void") return { ok: false, error: "This invoice is void." };
   if (how === "own_email" && !isValidEmail(to)) return { ok: false, error: "Enter the client's email address first." };
+  if (inv.status === "draft") {
+    const over = await overbilledError(repo, inv);
+    if (over) return { ok: false, error: over };
+  }
   await markSent(repo, inv, to.trim() || inv.billToEmail, how);
   refresh(inv.jobId, id);
   return { ok: true, message: "Marked as sent and added to your cash forecast." };

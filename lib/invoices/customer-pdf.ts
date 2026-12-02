@@ -166,12 +166,25 @@ export async function renderCustomerInvoicePdf(
     y = H - M - 10;
   }
   const sx = W - M - 250;
+  let my = y;
   if (inv.notes) {
-    text("Memo", M, y, { size: 10, f: bold });
-    let my = y - 26;
-    for (const ln of wrap(inv.notes, font, 9.5, 330).slice(0, 10)) {
+    text("Memo", M, my, { size: 10, f: bold });
+    my -= 26;
+    for (const ln of wrap(inv.notes, font, 9.5, 330).slice(0, 8)) {
       text(ln, M + 40, my, { size: 9.5 });
       my -= 13;
+    }
+    my -= 10;
+  }
+  const howToPay = [company.paymentInstructions, company.paymentPortalUrl ? `${company.paymentPortalLabel || "Pay online"}: ${company.paymentPortalUrl}` : null]
+    .filter(Boolean)
+    .join("\n");
+  if (howToPay) {
+    text("How to pay", M, my, { size: 10, f: bold });
+    my -= 16;
+    for (const ln of wrap(howToPay, font, 9, 330).slice(0, 8)) {
+      text(ln, M, my, { size: 9 });
+      my -= 12;
     }
   }
   for (const r of summary.slice(0, -1)) {

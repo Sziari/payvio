@@ -46,7 +46,7 @@ export type CustomerInvoice = {
   onlinePaymentAt?: string | null;
   onlinePaymentError?: string | null;
   // Tracking
-  sentMethod?: "payvio_email" | "own_email" | "other" | null;
+  sentMethod?: "payvio_email" | "own_email" | "client_portal" | "other" | null;
   viewCount?: number;
   lastViewedAt?: string | null;
   paidMethod?: "recorded" | "online" | "bank_match" | null;
@@ -198,12 +198,15 @@ export function invoiceTimeline(inv: CustomerInvoice): TimelineStep[] {
       key: "sent",
       label: "Invoice sent",
       at: inv.sentAt,
-      detail: [
-        inv.sentTo ? `To ${inv.sentTo}` : null,
-        inv.sentMethod === "payvio_email" ? "emailed by Payvio" : inv.sentMethod === "own_email" ? "from your email" : inv.sentMethod === "other" ? "marked sent by hand" : null,
-      ]
-        .filter(Boolean)
-        .join(", "),
+      detail:
+        inv.sentMethod === "client_portal"
+          ? `Submitted through ${inv.sentTo ?? "the client's portal"}`
+          : [
+              inv.sentTo ? `To ${inv.sentTo}` : null,
+              inv.sentMethod === "payvio_email" ? "emailed by Payvio" : inv.sentMethod === "own_email" ? "from your email" : inv.sentMethod === "other" ? "marked sent by hand" : null,
+            ]
+              .filter(Boolean)
+              .join(", "),
       done: !!inv.sentAt,
     },
     {

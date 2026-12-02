@@ -6,7 +6,9 @@ import { costTypes, type CostType } from "@/config/workflows";
 import { requireContext } from "@/lib/data/context";
 import { toCents } from "@/lib/money";
 import { features } from "@/config/features";
-import { clientTypes } from "@/config/clients";
+import { clientPortals, clientTypes } from "@/config/clients";
+import { cleanHttpsUrl } from "@/lib/urls";
+import type { NewClient } from "@/lib/data/repo";
 import type { Client } from "@/lib/types";
 import { randomBytes } from "node:crypto";
 import { billedByLine } from "@/lib/customer-invoices";
@@ -134,35 +136,67 @@ export type ClientInput = {
   additionalEmails: string;
   address: string;
   phone: string;
+  paymentPortalName: string;
+  paymentPortalUrl: string;
+  billingNotes: string;
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export async function addClient(input: ClientInput): Promise<{ ok: true; client: Client } | { ok: false; error: string }> {
-  const { repo } = await requireContext();
+/** Check and tidy what was typed in the client form. */
+function parseClient(input: ClientInput): NewClient | string {
   const name = input.name.trim().slice(0, 200);
-  if (!name) return { ok: false, error: "Enter the client's name." };
-  const existing = (await repo.listClients()).find((c) => c.name.toLowerCase() === name.toLowerCase());
-  if (existing) return { ok: false, error: `"${existing.name}" is already in your client list. Pick it from the list.` };
+  if (!name) return "Enter the client's name.";
   const email = input.email.trim().slice(0, 200);
-  if (email && !EMAIL.test(email)) return { ok: false, error: "That email address doesn't look right." };
+  if (email && !EMAIL.test(email)) return "That email address doesn't look right.";
   const additionalEmails = input.additionalEmails
     .split(/[,;\s]+/)
     .map((e) => e.trim())
     .filter(Boolean)
     .slice(0, 10);
   const bad = additionalEmails.find((e) => !EMAIL.test(e));
-  if (bad) return { ok: false, error: `"${bad}" doesn't look like an email address.` };
+  if (bad) return `"${bad}" doesn't look like an email address.`;
   const clientType = (clientTypes as readonly string[]).includes(input.clientType) ? input.clientType : null;
-
-  const client = await repo.createClient({
+  const portalName = (clientPortals as readonly string[]).includes(input.paymentPortalName ?? "") ? input.paymentPortalName : null;
+  const portalUrl = cleanHttpsUrl(input.paymentPortalUrl);
+  if (portalUrl === "invalid") return "The portal link doesn't look right. Paste the full address, starting with https://";
+  return {
     name,
     email: email || null,
     clientType,
     additionalEmails,
     address: input.address.trim().slice(0, 300) || null,
     phone: input.phone.trim().slice(0, 40) || null,
-  });
+    paymentPortalName: portalName,
+    paymentPortalUrl: portalName ? portalUrl : null,
+    billingNotes: (input.billingNotes ?? "").trim().slice(0, 1000) || null,
+  };
+}
+
+export async function addClient(input: ClientInput): Promise<{ ok: true; client: Client } | { ok: false; error: string }> {
+  const { repo } = await requireContext();
+  const fields = parseClient(input);
+  if (typeof fields === "string") return { ok: false, error: fields };
+  const existing = (await repo.listClients()).find((c) => c.name.toLowerCase() === fields.name.toLowerCase());
+  if (existing) return { ok: false, error: `"${existing.name}" is already in your client list. Pick it from the list.` };
+  const client = await repo.createClient(fields);
   revalidatePath("/jobs");
+  revalidatePath("/settings/clients");
   return { ok: true, client };
+}
+
+export async function updateClient(id: string, input: ClientInput): Promise<{ ok: true; client: Client } | { ok: false; error: string }> {
+  const { repo } = await requireContext();
+  const fields = parseClient(input);
+  if (typeof fields === "string") return { ok: false, error: fields };
+  const clients = await repo.listClients();
+  const current = clients.find((c) => c.id === id);
+  if (!current) return { ok: false, error: "Client not found." };
+  if (clients.some((c) => c.id !== id && c.name.toLowerCase() === fields.name.toLowerCase())) return { ok: false, error: `Another client is already called "${fields.name}".` };
+  await repo.updateClient(id, fields);
+  // Keep the client's name on its jobs in step
+  if (current.name !== fields.name) for (const j of (await repo.listJobs()).filter((j) => j.clientId === id)) await repo.updateJob(j.id, { customer: fields.name });
+  revalidatePath("/jobs");
+  revalidatePath("/settings/clients");
+  return { ok: true, client: { ...current, ...fields } };
 }

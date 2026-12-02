@@ -192,7 +192,7 @@ ${note ? `<p>${escapeHtml(note).replace(/\n/g, "<br>")}</p>` : ""}
 }
 
 /** "I sent it myself" (from my own email, with the link or PDF). */
-export async function markSentManually(id: string, to: string, how: "own_email" | "other" = "own_email"): Promise<Result> {
+export async function markSentManually(id: string, to: string, how: "own_email" | "client_portal" | "other" = "own_email"): Promise<Result> {
   const { repo, user, inv } = await loadInvoice(id);
   if (!canManage(user.role)) return { ok: false, error: "Only the owner or office manager can send invoices." };
   if (inv.status === "void") return { ok: false, error: "This invoice is void." };

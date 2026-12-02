@@ -67,7 +67,17 @@ export default async function ClientInvoicePage({ params, searchParams }: { para
                 </button>
               </form>
             )}
-            <a href={`/api/i/${token}/pdf`} className={buttonVariants({ size: "lg", variant: canPayOnline ? "outline" : "primary" })}>
+            {company.paymentPortalUrl && inv.status === "sent" && (
+              <a
+                href={company.paymentPortalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ size: "lg", variant: canPayOnline ? "outline" : "success" })}
+              >
+                <CreditCard /> {company.paymentPortalLabel || "Pay online"}
+              </a>
+            )}
+            <a href={`/api/i/${token}/pdf`} className={buttonVariants({ size: "lg", variant: canPayOnline || company.paymentPortalUrl ? "outline" : "primary" })}>
               <Download /> Download PDF
             </a>
           </div>

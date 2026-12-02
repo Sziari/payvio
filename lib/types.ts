@@ -21,6 +21,10 @@ export type Company = {
   defaultInvoiceMemo: string | null;
   defaultPaymentTermsDays: number | null; // due date = invoice date + this
   defaultRetentionPercent: number | null;
+  // How clients pay (shown on invoices)
+  paymentPortalUrl?: string | null; // the company's own payment page
+  paymentPortalLabel?: string | null; // button text, e.g. "Pay with QuickBooks"
+  paymentInstructions?: string | null; // bank transfer details, check address...
   // Online payments (Stripe Connect)
   stripeAccountId?: string | null;
   stripeChargesEnabled?: boolean;
@@ -52,6 +56,10 @@ export type Client = {
   additionalEmails: string[];
   address: string | null;
   phone: string | null;
+  // The client's own invoicing / payment system, if subs must submit through it
+  paymentPortalName?: string | null;
+  paymentPortalUrl?: string | null;
+  billingNotes?: string | null;
   createdAt: string;
 };
 

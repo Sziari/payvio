@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Check, ChevronDown, ChevronUp, Plus, Search, X } from "lucide-react";
-import { clientTypes, defaultClientType } from "@/config/clients";
-import { Button, Field, Input, Notice, Select } from "@/components/ui";
+import { clientPortals, clientTypes, defaultClientType } from "@/config/clients";
+import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import type { Client } from "@/lib/types";
-import { addClient, type ClientInput } from "./actions";
+import { addClient, updateClient, type ClientInput } from "./actions";
 
 const Optional = () => <span className="ml-1.5 font-normal text-muted">Optional</span>;
 
@@ -105,10 +105,10 @@ export function ClientPicker({ clients: initial, value }: { clients: Client[]; v
       )}
 
       {adding !== null && (
-        <AddClientDialog
+        <ClientDialog
           initialName={adding}
           onClose={() => setAdding(null)}
-          onAdded={(c) => {
+          onSaved={(c) => {
             setClients((list) => [...list, c].sort((a, b) => a.name.localeCompare(b.name)));
             setSelected(c.id);
             setAdding(null);
@@ -119,8 +119,33 @@ export function ClientPicker({ clients: initial, value }: { clients: Client[]; v
   );
 }
 
-function AddClientDialog({ initialName, onClose, onAdded }: { initialName: string; onClose: () => void; onAdded: (c: Client) => void }) {
-  const [f, setF] = useState<ClientInput>({ name: initialName, email: "", clientType: defaultClientType, additionalEmails: "", address: "", phone: "" });
+/** Add a client, or edit one (pass `client`). */
+export function ClientDialog({
+  initialName = "",
+  client,
+  onClose,
+  onSaved,
+}: {
+  initialName?: string;
+  client?: Client;
+  onClose: () => void;
+  onSaved: (c: Client) => void;
+}) {
+  const [f, setF] = useState<ClientInput>(
+    client
+      ? {
+          name: client.name,
+          email: client.email ?? "",
+          clientType: client.clientType ?? defaultClientType,
+          additionalEmails: client.additionalEmails.join(", "),
+          address: client.address ?? "",
+          phone: client.phone ?? "",
+          paymentPortalName: client.paymentPortalName ?? "",
+          paymentPortalUrl: client.paymentPortalUrl ?? "",
+          billingNotes: client.billingNotes ?? "",
+        }
+      : { name: initialName, email: "", clientType: defaultClientType, additionalEmails: "", address: "", phone: "", paymentPortalName: "", paymentPortalUrl: "", billingNotes: "" },
+  );
   const [more, setMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -134,8 +159,8 @@ function AddClientDialog({ initialName, onClose, onAdded }: { initialName: strin
 
   const save = () =>
     start(async () => {
-      const r = await addClient(f);
-      if (r.ok) onAdded(r.client);
+      const r = client ? await updateClient(client.id, f) : await addClient(f);
+      if (r.ok) onSaved(r.client);
       else setError(r.error);
     });
 
@@ -143,7 +168,7 @@ function AddClientDialog({ initialName, onClose, onAdded }: { initialName: strin
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby="add-client-title" className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-surface p-6 shadow-card sm:rounded-2xl">
         <div className="mb-5 flex items-center justify-between">
-          <h2 id="add-client-title" className="text-2xl font-bold tracking-tight">Add client</h2>
+          <h2 id="add-client-title" className="text-2xl font-bold tracking-tight">{client ? "Edit client" : "Add client"}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-muted hover:bg-surface-2 hover:text-text">
             <X className="size-6" />
           </button>
@@ -181,6 +206,26 @@ function AddClientDialog({ initialName, onClose, onAdded }: { initialName: strin
             <Field label={<>Phone <Optional /></>}>
               <Input type="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="(234) 123-4567" />
             </Field>
+            <div className="border-t border-border pt-4">
+              <p className="text-[15px] font-semibold">How they pay you</p>
+              <p className="text-xs text-muted">If this GC makes you submit invoices or pay apps through their own system, add it here.</p>
+            </div>
+            <Field label="Their invoicing / payment system">
+              <Select value={f.paymentPortalName} onChange={(e) => set("paymentPortalName", e.target.value)}>
+                <option value="">None: they pay from our invoice</option>
+                {clientPortals.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </Select>
+            </Field>
+            {f.paymentPortalName && (
+              <Field label={<>Link to their portal <Optional /></>} hint="Where you log in to submit invoices for this client.">
+                <Input value={f.paymentPortalUrl} onChange={(e) => set("paymentPortalUrl", e.target.value)} placeholder="https://app.procore.com" />
+              </Field>
+            )}
+            <Field label={<>Billing notes <Optional /></>} hint="For example: pay apps due by the 25th, lien waiver with every invoice, PM must approve.">
+              <Textarea rows={2} value={f.billingNotes} onChange={(e) => set("billingNotes", e.target.value)} />
+            </Field>
           </div>
 
           {error && <Notice tone="danger">{error}</Notice>}
@@ -190,7 +235,7 @@ function AddClientDialog({ initialName, onClose, onAdded }: { initialName: strin
               Cancel
             </Button>
             <Button type="button" variant="accent" disabled={pending || !f.name.trim()} onClick={save}>
-              {pending ? "Adding..." : "Add client"}
+              {pending ? "Saving..." : client ? "Save" : "Add client"}
             </Button>
           </div>
         </div>

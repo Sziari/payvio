@@ -20,7 +20,10 @@ describe("database column mapping", () => {
     const job: Required<NewJob> = {
       name: "", jobNumber: null, address: null, city: null, customer: null, clientId: null, contractCents: 0, scheduleOfValues: [], budgets: {}, archived: false,
     };
-    const client: Required<NewClient> = { name: "", email: null, clientType: null, additionalEmails: [], address: null, phone: null };
+    const client: Required<NewClient> = {
+      name: "", email: null, clientType: null, additionalEmails: [], address: null, phone: null,
+      paymentPortalName: null, paymentPortalUrl: null, billingNotes: null,
+    };
     expect(() => toColumns(job)).not.toThrow();
     expect(() => toColumns(client)).not.toThrow();
   });
@@ -30,6 +33,7 @@ describe("database column mapping", () => {
       name: "", address: null, city: null, state: null, phone: null, startingCashCents: 0, minCashCents: 0, qboExpenseAccounts: {},
       logoPath: null, email: null, showEmailOnDocuments: true, address2: null, zip: null, licenseNumber: null,
       defaultInvoiceMemo: null, defaultPaymentTermsDays: null, defaultRetentionPercent: null,
+      paymentPortalUrl: null, paymentPortalLabel: null, paymentInstructions: null,
       stripeAccountId: null, stripeChargesEnabled: false, stripeDetailsSubmitted: false,
     };
     expect(() => toColumns(company)).not.toThrow();

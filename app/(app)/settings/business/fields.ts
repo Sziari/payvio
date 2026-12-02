@@ -15,6 +15,9 @@ export type BusinessFields = {
   defaultInvoiceMemo: string;
   defaultPaymentTermsDays: string;
   defaultRetentionPercent: string;
+  paymentPortalUrl: string;
+  paymentPortalLabel: string;
+  paymentInstructions: string;
 };
 
 export function toFields(c: Company): BusinessFields {
@@ -32,5 +35,8 @@ export function toFields(c: Company): BusinessFields {
     defaultInvoiceMemo: c.defaultInvoiceMemo ?? "",
     defaultPaymentTermsDays: c.defaultPaymentTermsDays?.toString() ?? "",
     defaultRetentionPercent: c.defaultRetentionPercent?.toString() ?? "",
+    paymentPortalUrl: c.paymentPortalUrl ?? "",
+    paymentPortalLabel: c.paymentPortalLabel ?? "",
+    paymentInstructions: c.paymentInstructions ?? "",
   };
 }

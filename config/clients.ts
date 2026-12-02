@@ -9,4 +9,7 @@ export const clientTypes = [
   "Other",
 ] as const;
 
+/** GC payment / invoicing systems subs are often asked to submit through. Edit freely. */
+export const clientPortals = ["Procore", "Textura", "GCPay", "Oracle supplier portal", "Bill.com", "AvidXchange", "Coupa", "Ariba", "Other"] as const;
+
 export const defaultClientType: (typeof clientTypes)[number] = "General contractor";

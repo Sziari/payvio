@@ -157,6 +157,28 @@ export function BusinessForm({
                 <Input inputMode="decimal" value={f.defaultRetentionPercent} onChange={(e) => set("defaultRetentionPercent", e.target.value)} placeholder="10" />
               </Field>
             </div>
+
+            <div className="border-t border-border pt-5">
+              <h3 className="font-semibold">Getting paid</h3>
+              <p className="mt-0.5 text-sm text-muted">
+                Shown on every invoice, for clients who pay from their own bank or AP system. Clients who make you submit through their system (Procore,
+                Textura...) are set up in Settings → Clients.
+              </p>
+            </div>
+            <Field
+              label={(<>Payment instructions <Optional /></>)}
+              hint="For example: ACH to Bank of America, routing 121000358, account ending 4321. Or: Make checks payable to Advance Concrete, mail to..."
+            >
+              <Textarea rows={3} value={f.paymentInstructions} onChange={(e) => set("paymentInstructions", e.target.value)} />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
+              <Field label={(<>Your own payment link <Optional /></>)} hint="If you already take payments somewhere (QuickBooks Payments, your bank). Adds a Pay online button.">
+                <Input value={f.paymentPortalUrl} onChange={(e) => set("paymentPortalUrl", e.target.value)} placeholder="https://" />
+              </Field>
+              <Field label={(<>Button text <Optional /></>)}>
+                <Input value={f.paymentPortalLabel} onChange={(e) => set("paymentPortalLabel", e.target.value)} placeholder="Pay online" />
+              </Field>
+            </div>
           </fieldset>
         </Card>
 
@@ -235,6 +257,12 @@ function InvoicePreview({ f, logoUrl }: { f: BusinessFields; logoUrl: string | n
             </>
           )}
         </div>
+        {f.paymentInstructions && (
+          <div>
+            <p className="font-semibold">How to pay</p>
+            <p className="whitespace-pre-line">{f.paymentInstructions}</p>
+          </div>
+        )}
         <div className="ml-auto max-w-xs space-y-1">
           <div className="flex justify-between"><span className="font-semibold">Subtotal</span><span>{money(subtotal)}</span></div>
           {retention > 0 && <div className="flex justify-between gap-2"><span>Less retention ({retention}%)</span><span>-{money(retained)}</span></div>}

@@ -118,12 +118,26 @@ export function InvoiceDocument({
       </div>
 
       <div className="mt-10 grid gap-8 sm:grid-cols-[1fr_minmax(0,380px)]">
-        <div>
+        <div className="space-y-6">
           {inv.notes && (
-            <>
+            <div>
               <p className="text-sm font-semibold">Memo</p>
               <p className="mt-3 whitespace-pre-line text-sm">{inv.notes}</p>
-            </>
+            </div>
+          )}
+          {(company.paymentInstructions || company.paymentPortalUrl) && (
+            <div>
+              <p className="text-sm font-semibold">How to pay</p>
+              {company.paymentInstructions && <p className="mt-2 whitespace-pre-line text-sm">{company.paymentInstructions}</p>}
+              {company.paymentPortalUrl && (
+                <p className="mt-1 text-sm">
+                  {company.paymentPortalLabel || "Pay online"}:{" "}
+                  <a href={company.paymentPortalUrl} target="_blank" rel="noopener noreferrer" className="break-all underline">
+                    {company.paymentPortalUrl}
+                  </a>
+                </p>
+              )}
+            </div>
           )}
         </div>
         <dl className="tabular space-y-2 text-sm">

@@ -23,10 +23,12 @@ function when(at: string | null) {
 export default async function CustomerInvoicePage({ params }: { params: Promise<{ id: string; invoiceId: string }> }) {
   const { id, invoiceId } = await params;
   const { repo, user } = await requireContext();
-  const [all, job, company, txns] = await Promise.all([repo.listCustomerInvoices(), repo.getJob(id), repo.getCompany(), repo.listBankTransactions(300)]);
+  const [all, job, company, txns, clients] = await Promise.all([repo.listCustomerInvoices(), repo.getJob(id), repo.getCompany(), repo.listBankTransactions(300), repo.listClients()]);
   const inv = all.find((i) => i.id === invoiceId);
   if (!inv || inv.jobId !== id || !job) notFound();
   const previous = billedByLine(earlierInvoices(inv, all));
+  const client = clients.find((c) => c.id === job.clientId);
+  const portal = client?.paymentPortalName ? { name: client.paymentPortalName, url: client.paymentPortalUrl ?? null, notes: client.billingNotes ?? null } : null;
   // A deposit in the bank feed that looks like this invoice's payment
   const used = new Set(all.map((i) => i.paidBankTxnId).filter((x): x is string => !!x));
   const found = inv.status === "sent" ? matchDeposits(all, txns, used).find((m) => m.invoiceId === inv.id) : undefined;
@@ -64,6 +66,7 @@ export default async function CustomerInvoicePage({ params }: { params: Promise<
           canManage={user.role === "owner" || user.role === "office_manager"}
           companyName={company.name}
           numberLabel={label}
+          clientPortal={portal}
         />
       </div>
 

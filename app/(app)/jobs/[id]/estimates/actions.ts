@@ -180,7 +180,7 @@ export async function sendEstimate(id: string, to: string, message: string): Pro
     await sendEmail({
       to: to.trim(),
       fromName: company.name,
-      replyTo: user.email,
+      replyTo: company.email || user.email, // replies go to the company, not Payvio
       subject: `Estimate ${estimateLabel(est.number)} from ${company.name}: ${est.name}`,
       text: `${note ? note + "\n\n" : ""}${company.name} sent you an estimate for ${est.name}${job ? ` (${job.name})` : ""}: ${formatMoney(est.amountCents)}.\n\nView and accept it here: ${link}`,
       html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#18202f;line-height:1.5">

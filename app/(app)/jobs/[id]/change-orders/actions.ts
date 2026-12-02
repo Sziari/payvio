@@ -118,7 +118,7 @@ export async function sendChangeOrder(id: string, to: string, message: string): 
     await sendEmail({
       to: to.trim(),
       fromName: company.name,
-      replyTo: user.email,
+      replyTo: company.email || user.email, // replies go to the company, not Payvio
       subject: `Change order ${label} from ${company.name}${job ? ` - ${job.name}` : ""}: please review`,
       text: `${note ? note + "\n\n" : ""}${company.name} sent you change order ${label} (${co.title}) for ${formatMoney(co.amountCents)}.\n\nReview and approve it here: ${link}`,
       html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#18202f;line-height:1.5">

@@ -189,7 +189,7 @@ export async function sendCustomerInvoice(id: string, to: string, message: strin
     await sendEmail({
       to: to.trim(),
       fromName: company.name,
-      replyTo: user.email,
+      replyTo: company.email || user.email, // replies go to the company, not Payvio
       subject: `Invoice ${invoiceLabel(inv.number)} from ${company.name}${job ? ` - ${job.name}` : ""}`,
       text: `${note ? note + "\n\n" : ""}${company.name} sent you invoice ${invoiceLabel(inv.number)} for ${formatMoney(t.amountDueCents)}, ${due}.\n\nView and pay it: ${link}\n\nThe PDF is attached.`,
       html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#18202f;line-height:1.5">

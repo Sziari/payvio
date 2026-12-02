@@ -44,7 +44,7 @@ Status key: ✅ done · 🟡 in progress · ⬜ not started
 
 ## Next: Paid launch
 
-- ⬜ Own domain (for example payvio.com) for the website, sign-in emails and invoice addresses
+- ⬜ Own domain (for example payvio.com) for the website, sign-in emails and invoice addresses. Then switch POSTMARK_FROM_EMAIL to invoices@<domain> (one shared sender for every customer; replies go to each customer)
 - ⬜ Send customer invoices by email from Payvio (Postmark sender + POSTMARK_SERVER_TOKEN / POSTMARK_FROM_EMAIL); until then, users send the link/PDF from their own email
 - ⬜ Branded sign-up and password emails (custom email sender in Supabase)
 - ⬜ Plan limits (what each plan includes) and locking the app when a subscription ends

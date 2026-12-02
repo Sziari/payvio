@@ -12,7 +12,7 @@ export default async function ClientsSettingsPage() {
     <>
       <div className="mb-6">
         <h2 className="text-[1.75rem] font-bold tracking-tight">Clients</h2>
-        <p className="mt-1 text-[15px] text-muted">Who you work for, where invoices go, and how each client pays you.</p>
+        <p className="mt-1 text-[15px] text-muted">Who you work for and where their invoices go.</p>
       </div>
       <ClientList clients={clients} jobCount={jobCount} />
     </>

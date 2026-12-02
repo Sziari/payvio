@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ExternalLink, Pencil, Plus } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Table, Td, Th } from "@/components/ui";
+import { Pencil, Plus } from "lucide-react";
+import { Button, Card, EmptyState, Table, Td, Th } from "@/components/ui";
 import { ClientDialog } from "@/app/(app)/jobs/client-picker";
 import type { Client } from "@/lib/types";
 
@@ -26,7 +26,6 @@ export function ClientList({ clients, jobCount }: { clients: Client[]; jobCount:
               <tr>
                 <Th>Client</Th>
                 <Th className="hidden md:table-cell">Email</Th>
-                <Th>How they pay you</Th>
                 <Th className="hidden sm:table-cell text-right">Active jobs</Th>
                 <Th />
               </tr>
@@ -39,21 +38,6 @@ export function ClientList({ clients, jobCount }: { clients: Client[]; jobCount:
                     {c.clientType && <p className="text-xs text-muted">{c.clientType}</p>}
                   </Td>
                   <Td className="hidden md:table-cell">{c.email ?? <span className="text-muted">-</span>}</Td>
-                  <Td>
-                    {c.paymentPortalName ? (
-                      <span className="flex flex-wrap items-center gap-2">
-                        <Badge tone="primary">Submit through {c.paymentPortalName}</Badge>
-                        {c.paymentPortalUrl && (
-                          <a href={c.paymentPortalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs underline">
-                            Open <ExternalLink className="size-3" />
-                          </a>
-                        )}
-                      </span>
-                    ) : (
-                      <span className="text-sm text-muted">From your invoice</span>
-                    )}
-                    {c.billingNotes && <p className="mt-1 max-w-xs truncate text-xs text-muted">{c.billingNotes}</p>}
-                  </Td>
                   <Td className="hidden sm:table-cell text-right tabular">{jobCount[c.id] ?? 0}</Td>
                   <Td className="text-right">
                     <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>

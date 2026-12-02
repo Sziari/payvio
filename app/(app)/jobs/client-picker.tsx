@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Check, ChevronDown, ChevronUp, Plus, Search, X } from "lucide-react";
-import { clientPortals, clientTypes, defaultClientType } from "@/config/clients";
-import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
+import { clientTypes, defaultClientType } from "@/config/clients";
+import { Button, Field, Input, Notice, Select } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import type { Client } from "@/lib/types";
 import { addClient, updateClient, type ClientInput } from "./actions";
@@ -205,26 +205,6 @@ export function ClientDialog({
             </Field>
             <Field label={<>Phone <Optional /></>}>
               <Input type="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="(234) 123-4567" />
-            </Field>
-            <div className="border-t border-border pt-4">
-              <p className="text-[15px] font-semibold">How they pay you</p>
-              <p className="text-xs text-muted">If this GC makes you submit invoices or pay apps through their own system, add it here.</p>
-            </div>
-            <Field label="Their invoicing / payment system">
-              <Select value={f.paymentPortalName} onChange={(e) => set("paymentPortalName", e.target.value)}>
-                <option value="">None: they pay from our invoice</option>
-                {clientPortals.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </Select>
-            </Field>
-            {f.paymentPortalName && (
-              <Field label={<>Link to their portal <Optional /></>} hint="Where you log in to submit invoices for this client.">
-                <Input value={f.paymentPortalUrl} onChange={(e) => set("paymentPortalUrl", e.target.value)} placeholder="https://app.procore.com" />
-              </Field>
-            )}
-            <Field label={<>Billing notes <Optional /></>} hint="For example: pay apps due by the 25th, lien waiver with every invoice, PM must approve.">
-              <Textarea rows={2} value={f.billingNotes} onChange={(e) => set("billingNotes", e.target.value)} />
             </Field>
           </div>
 

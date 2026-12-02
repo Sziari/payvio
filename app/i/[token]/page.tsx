@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CreditCard, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { brand } from "@/config/brand";
 import { invoiceByToken, markInvoiceViewed } from "@/lib/data/public-invoice";
 import { loadContext } from "@/lib/data/context";
@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui";
 import { logoUrl } from "@/lib/company-logo";
 import { InvoiceDocument } from "@/components/billing/invoice-document";
 import { confirmInvoiceCheckout, refreshClearingPayments, stripeConfigured } from "@/lib/payments/stripe";
-import { payInvoiceOnline } from "./pay-actions";
+import { PayChoice } from "./pay-choice";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Invoice", robots: { index: false, follow: false } };
@@ -59,29 +59,20 @@ export default async function ClientInvoicePage({ params, searchParams }: { para
               <span className="ml-2 text-base font-medium text-muted">{status}</span>
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {canPayOnline && (
-              <form action={payInvoiceOnline.bind(null, token)}>
-                <button className={buttonVariants({ size: "lg", variant: "success" })}>
-                  <CreditCard /> Pay now
-                </button>
-              </form>
-            )}
-            {company.paymentPortalUrl && inv.status === "sent" && (
-              <a
-                href={company.paymentPortalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants({ size: "lg", variant: canPayOnline ? "outline" : "success" })}
-              >
-                <CreditCard /> {company.paymentPortalLabel || "Pay online"}
-              </a>
-            )}
-            <a href={`/api/i/${token}/pdf`} className={buttonVariants({ size: "lg", variant: canPayOnline || company.paymentPortalUrl ? "outline" : "primary" })}>
-              <Download /> Download PDF
-            </a>
-          </div>
+          <a href={`/api/i/${token}/pdf`} className={buttonVariants({ size: "lg", variant: "outline" })}>
+            <Download /> Download PDF
+          </a>
         </div>
+        {inv.status === "sent" && inv.onlinePaymentStatus !== "processing" && (
+          <div className="mb-4 rounded-2xl border border-border bg-surface p-5 shadow-card">
+            <PayChoice
+              token={token}
+              canPayOnline={canPayOnline}
+              dueDate={inv.dueDate}
+              planned={inv.clientPayDate ? { date: inv.clientPayDate, reference: inv.clientPayReference ?? null } : null}
+            />
+          </div>
+        )}
         {(paid || inv.onlinePaymentStatus) && inv.status !== "void" && (
           <div
             className={`mb-4 rounded-2xl border p-4 text-sm ${

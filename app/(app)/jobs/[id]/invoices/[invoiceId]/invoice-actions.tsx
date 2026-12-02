@@ -31,7 +31,6 @@ type Props = {
   canManage: boolean;
   companyName: string;
   numberLabel: string;
-  clientPortal?: { name: string; url: string | null; notes: string | null } | null;
 };
 
 /** The "More" menu, the main button, and the Send / Record payment panels. */
@@ -67,7 +66,7 @@ export function InvoiceActions(p: Props) {
 
   const menuItem = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2";
   const emailBody = encodeURIComponent(
-    `Hello,\n\nPlease find ${p.companyName} invoice ${p.numberLabel} here:\n${p.publicLink}\n\nYou can view and download the PDF from that link.\n\nThank you!`,
+    `Hello,\n\nView and pay ${p.companyName} invoice ${p.numberLabel} here:\n${p.publicLink}\n\nFrom that page you can download the PDF, pay by bank transfer, or let us know when your AP will pay.\n\nThank you!`,
   );
 
   return (
@@ -135,7 +134,7 @@ export function InvoiceActions(p: Props) {
 
       {panel === "send" && (
         <Popup title={`Send invoice ${p.numberLabel}`} onClose={() => setPanel(null)}>
-          {p.emailReady && !p.clientPortal ? (
+          {p.emailReady ? (
             <div className="space-y-3">
               <Field label="To">
                 <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="ap@client.com" />
@@ -147,34 +146,6 @@ export function InvoiceActions(p: Props) {
               <Button disabled={pending} onClick={() => run(() => sendCustomerInvoice(p.id, to, message))}>
                 <Mail /> {pending ? "Sending..." : "Send"}
               </Button>
-            </div>
-          ) : p.clientPortal ? (
-            <div className="space-y-4 text-sm">
-              <p>
-                This client pays through <strong>{p.clientPortal.name}</strong>. Upload the invoice there, then confirm here so Payvio tracks it.
-              </p>
-              {p.clientPortal.notes && <p className="rounded-lg bg-surface-2 p-3 text-xs">{p.clientPortal.notes}</p>}
-              <ol className="list-decimal space-y-2 pl-5">
-                <li>
-                  <a className="underline" href={`/api/customer-invoices/${p.id}/pdf?download=1`}>
-                    Download the invoice PDF
-                  </a>
-                </li>
-                <li>
-                  {p.clientPortal.url ? (
-                    <a className="underline" href={p.clientPortal.url} target="_blank" rel="noopener noreferrer">
-                      Open {p.clientPortal.name}
-                    </a>
-                  ) : (
-                    <>Log in to {p.clientPortal.name}</>
-                  )}{" "}
-                  and submit it.
-                </li>
-              </ol>
-              <Button disabled={pending} onClick={() => run(() => markSentManually(p.id, p.clientPortal!.name, "client_portal"))}>
-                I&apos;ve submitted it
-              </Button>
-              <p className="text-xs text-muted">When their payment lands in your bank, Payvio spots it and offers Mark paid.</p>
             </div>
           ) : (
             <div className="space-y-4 text-sm">

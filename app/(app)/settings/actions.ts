@@ -193,21 +193,7 @@ export async function saveBusiness(input: BusinessInput): Promise<Result> {
   if (retention !== null && (!Number.isFinite(retention) || retention < 0 || retention > 50)) {
     return { ok: false, error: "Retention should be between 0 and 50%." };
   }
-  // Payment portal: a normal web address only (https), so a link on an invoice can't run anything
-  let portal = t(input.paymentPortalUrl, 500);
-  if (portal && !/^https?:\/\//i.test(portal)) portal = `https://${portal}`;
-  if (portal) {
-    try {
-      const u = new URL(portal);
-      if (u.protocol !== "https:" || !u.hostname.includes(".")) throw new Error();
-      portal = u.toString();
-    } catch {
-      return { ok: false, error: "The payment portal link doesn't look right. Paste the full address, starting with https://" };
-    }
-  }
   await repo.updateCompany({
-    paymentPortalUrl: portal,
-    paymentPortalLabel: portal ? t(input.paymentPortalLabel, 40) : null,
     paymentInstructions: t(input.paymentInstructions, 1500),
     name,
     email,

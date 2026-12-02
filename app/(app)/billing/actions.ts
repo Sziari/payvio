@@ -174,12 +174,12 @@ export async function sendCustomerInvoice(id: string, to: string, message: strin
       fromName: company.name,
       replyTo: user.email,
       subject: `Invoice ${invoiceLabel(inv.number)} from ${company.name}${job ? ` - ${job.name}` : ""}`,
-      text: `${note ? note + "\n\n" : ""}${company.name} sent you invoice ${invoiceLabel(inv.number)} for ${formatMoney(t.amountDueCents)}, ${due}.\n\nView or download it: ${link}\n\nThe PDF is attached.`,
+      text: `${note ? note + "\n\n" : ""}${company.name} sent you invoice ${invoiceLabel(inv.number)} for ${formatMoney(t.amountDueCents)}, ${due}.\n\nView and pay it: ${link}\n\nThe PDF is attached.`,
       html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#18202f;line-height:1.5">
 ${note ? `<p>${escapeHtml(note).replace(/\n/g, "<br>")}</p>` : ""}
 <p><strong>${escapeHtml(company.name)}</strong> sent you invoice <strong>${invoiceLabel(inv.number)}</strong>${job ? ` for ${escapeHtml(job.name)}` : ""}.</p>
 <p style="font-size:24px;font-weight:bold;margin:16px 0">${formatMoney(t.amountDueCents)} <span style="font-size:14px;font-weight:normal;color:#6b7280">${due}</span></p>
-<p><a href="${link}" style="display:inline-block;background:#1e2a3b;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">View invoice</a></p>
+<p><a href="${link}" style="display:inline-block;background:#1e2a3b;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">View and pay invoice</a></p>
 <p style="color:#6b7280;font-size:13px">The PDF is attached. Sent with ${escapeHtml(brand.name)}.</p></div>`,
       attachments: [{ name: `Invoice-${inv.number}.pdf`, contentType: "application/pdf", bytes: pdf }],
     });

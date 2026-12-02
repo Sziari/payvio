@@ -89,6 +89,7 @@ export const map = {
     onlinePaymentAt: r.online_payment_at ?? null, onlinePaymentError: r.online_payment_error ?? null,
     sentMethod: r.sent_method ?? null, viewCount: Number(r.view_count ?? 0), lastViewedAt: r.last_viewed_at ?? null,
     paidMethod: r.paid_method ?? null, paidBankTxnId: r.paid_bank_txn_id ?? null,
+    clientPayDate: r.client_pay_date ?? null, clientPayReference: r.client_pay_reference ?? null, clientPayPlannedAt: r.client_pay_planned_at ?? null,
   }),
   estimate: (r: Row): Estimate => ({
     id: r.id, jobId: r.job_id, number: Number(r.number), name: r.name, status: r.status, rows: r.rows ?? [],

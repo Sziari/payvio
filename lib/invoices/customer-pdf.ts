@@ -176,9 +176,7 @@ export async function renderCustomerInvoicePdf(
     }
     my -= 10;
   }
-  const howToPay = [company.paymentInstructions, company.paymentPortalUrl ? `${company.paymentPortalLabel || "Pay online"}: ${company.paymentPortalUrl}` : null]
-    .filter(Boolean)
-    .join("\n");
+  const howToPay = company.paymentInstructions ?? "";
   if (howToPay) {
     text("How to pay", M, my, { size: 10, f: bold });
     my -= 16;

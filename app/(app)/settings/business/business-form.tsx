@@ -161,8 +161,7 @@ export function BusinessForm({
             <div className="border-t border-border pt-5">
               <h3 className="font-semibold">Getting paid</h3>
               <p className="mt-0.5 text-sm text-muted">
-                Shown on every invoice, for clients who pay from their own bank or AP system. Clients who make you submit through their system (Procore,
-                Textura...) are set up in Settings → Clients.
+                Shown on every invoice, for clients who pay from their own bank or AP system.
               </p>
             </div>
             <Field
@@ -171,14 +170,6 @@ export function BusinessForm({
             >
               <Textarea rows={3} value={f.paymentInstructions} onChange={(e) => set("paymentInstructions", e.target.value)} />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
-              <Field label={(<>Your own payment link <Optional /></>)} hint="If you already take payments somewhere (QuickBooks Payments, your bank). Adds a Pay online button.">
-                <Input value={f.paymentPortalUrl} onChange={(e) => set("paymentPortalUrl", e.target.value)} placeholder="https://" />
-              </Field>
-              <Field label={(<>Button text <Optional /></>)}>
-                <Input value={f.paymentPortalLabel} onChange={(e) => set("paymentPortalLabel", e.target.value)} placeholder="Pay online" />
-              </Field>
-            </div>
           </fieldset>
         </Card>
 

@@ -51,6 +51,10 @@ export type CustomerInvoice = {
   lastViewedAt?: string | null;
   paidMethod?: "recorded" | "online" | "bank_match" | null;
   paidBankTxnId?: string | null;
+  // The client said they'll pay through their own AP system
+  clientPayDate?: string | null;
+  clientPayReference?: string | null;
+  clientPayPlannedAt?: string | null;
 };
 
 export type InvoiceTotals = {
@@ -219,6 +223,17 @@ export function invoiceTimeline(inv: CustomerInvoice): TimelineStep[] {
           : null,
       done: !!inv.viewedAt,
     },
+    ...(inv.clientPayDate && inv.status !== "paid"
+      ? [
+          {
+            key: "planned",
+            label: `Client will pay through their AP system`,
+            at: inv.clientPayPlannedAt ?? null,
+            detail: `Expected ${inv.clientPayDate}${inv.clientPayReference ? `, ref ${inv.clientPayReference}` : ""}`,
+            done: true,
+          },
+        ]
+      : []),
     ...(inv.onlinePaymentStatus && inv.onlinePaymentStatus !== "succeeded"
       ? [
           {

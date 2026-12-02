@@ -125,18 +125,10 @@ export function InvoiceDocument({
               <p className="mt-3 whitespace-pre-line text-sm">{inv.notes}</p>
             </div>
           )}
-          {(company.paymentInstructions || company.paymentPortalUrl) && (
+          {company.paymentInstructions && (
             <div>
               <p className="text-sm font-semibold">How to pay</p>
               {company.paymentInstructions && <p className="mt-2 whitespace-pre-line text-sm">{company.paymentInstructions}</p>}
-              {company.paymentPortalUrl && (
-                <p className="mt-1 text-sm">
-                  {company.paymentPortalLabel || "Pay online"}:{" "}
-                  <a href={company.paymentPortalUrl} target="_blank" rel="noopener noreferrer" className="break-all underline">
-                    {company.paymentPortalUrl}
-                  </a>
-                </p>
-              )}
             </div>
           )}
         </div>

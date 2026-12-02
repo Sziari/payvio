@@ -68,3 +68,30 @@ export async function markInvoiceViewed(token: string): Promise<void> {
     .update({ viewed_at: row.viewed_at ?? now, view_count: (row.view_count ?? 0) + 1, last_viewed_at: now })
     .eq("id", row.id);
 }
+
+/**
+ * The client says they'll pay through their own AP system, and when. Moves the expected payment in the
+ * sender's cash forecast to that date. Only for a sent, unpaid invoice.
+ */
+export async function planClientPayment(token: string, date: string, reference: string | null): Promise<boolean> {
+  const now = new Date().toISOString();
+  if (isDemo) {
+    const s = demoStore();
+    const inv = s.customerInvoices.find((i) => i.publicToken === token && i.status === "sent");
+    if (!inv) return false;
+    Object.assign(inv, { clientPayDate: date, clientPayReference: reference, clientPayPlannedAt: now });
+    const p = s.payments.find((x) => x.customerInvoiceId === inv.id && !x.received);
+    if (p) p.expectedDate = date;
+    return true;
+  }
+  const db = createSupabaseAdmin();
+  const { data: rows } = await db
+    .from("customer_invoices")
+    .update({ client_pay_date: date, client_pay_reference: reference, client_pay_planned_at: now, updated_at: now })
+    .eq("public_token", token)
+    .eq("status", "sent")
+    .select("id, company_id");
+  if (!rows?.length) return false;
+  await db.from("expected_payments").update({ expected_date: date }).eq("customer_invoice_id", rows[0].id).eq("company_id", rows[0].company_id).eq("received", false);
+  return true;
+}

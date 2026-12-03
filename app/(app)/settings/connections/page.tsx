@@ -387,6 +387,20 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
           </Card>
         )}
 
+        {/* ---------------- Procore (not built yet) ---------------- */}
+        {features.procoreComingSoon && (
+          <Card>
+            <CardHeader
+              title="Procore"
+              description="Bring your jobs over from Procore, and see when the GC approves your pay apps."
+            />
+            <div className="flex flex-wrap items-center gap-3 p-4">
+              <Badge tone="accent">Coming soon</Badge>
+              <p className="text-sm text-muted">We&apos;re building the Procore connection. Until then, add jobs in Payvio.</p>
+            </div>
+          </Card>
+        )}
+
         {/* ---------------- Other services ---------------- */}
         <Card>
           <CardHeader title="Setup checklist" description="What's turned on for this app." />

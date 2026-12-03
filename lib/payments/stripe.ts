@@ -1,6 +1,5 @@
 import "server-only";
 import Stripe from "stripe";
-import { paymentsConfig } from "@/config/payments";
 import { appUrl } from "@/lib/env";
 import { invoiceLabel, invoiceTotals, type CustomerInvoice } from "@/lib/customer-invoices";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
@@ -21,26 +20,51 @@ export function stripe(): Stripe {
   return client;
 }
 
+/** Stripe's v2 API (JSON, not form-encoded). New Connect platforms must create accounts here, not with /v1/accounts. */
+const STRIPE_V2_VERSION = "2026-11-18.endive";
+async function stripeV2<T>(path: string, body: unknown): Promise<T> {
+  const key = process.env.STRIPE_SECRET_KEY?.trim();
+  if (!key) throw new Error("Online payments aren't set up yet (STRIPE_SECRET_KEY is missing).");
+  const res = await fetch(`https://api.stripe.com${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Stripe-Version": STRIPE_V2_VERSION, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & T;
+  if (!res.ok) throw new Error(data.error?.message ?? `Stripe returned ${res.status}`);
+  return data;
+}
+
 /** Create the company's Stripe account if needed, and return the link to Stripe's setup screens. */
 export async function onboardingLink(company: Company, email: string | null): Promise<{ url: string; accountId: string }> {
   let accountId = company.stripeAccountId ?? null;
   if (!accountId) {
-    const account = await stripe().accounts.create({
-      type: "express",
-      country: "US",
-      email: company.email ?? email ?? undefined,
-      business_type: "company",
-      business_profile: { name: company.name, mcc: paymentsConfig.merchantCategoryCode, product_description: "Construction subcontracting services" },
-      capabilities: { card_payments: { requested: true }, transfers: { requested: true }, us_bank_account_ach_payments: { requested: true } },
+    // Accounts v2: one account that can take payments from clients (merchant) and be paid out (recipient).
+    // Express dashboard, Payvio collects any fees and covers losses (same as a v1 Express account).
+    const account = await stripeV2<{ id: string }>("/v2/core/accounts", {
+      display_name: company.name,
+      ...(company.email ?? email ? { contact_email: company.email ?? email } : {}),
+      identity: { country: "US" },
+      dashboard: "express",
+      defaults: { responsibilities: { fees_collector: "application", losses_collector: "application" } },
+      configuration: {
+        merchant: { capabilities: { ach_debit_payments: { requested: true }, card_payments: { requested: true } } },
+        recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
+      },
       metadata: { payvio_company_id: company.id },
     });
     accountId = account.id;
   }
-  const link = await stripe().accountLinks.create({
+  const link = await stripeV2<{ url: string }>("/v2/core/account_links", {
     account: accountId,
-    type: "account_onboarding",
-    refresh_url: `${appUrl()}/settings/connections?stripe=refresh`,
-    return_url: `${appUrl()}/settings/connections?stripe=return`,
+    use_case: {
+      type: "account_onboarding",
+      account_onboarding: {
+        configurations: ["merchant", "recipient"],
+        refresh_url: `${appUrl()}/settings/connections?stripe=refresh`,
+        return_url: `${appUrl()}/settings/connections?stripe=return`,
+      },
+    },
   });
   return { url: link.url, accountId };
 }

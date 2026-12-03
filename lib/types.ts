@@ -29,6 +29,9 @@ export type Company = {
   stripeAccountId?: string | null;
   stripeChargesEnabled?: boolean;
   stripeDetailsSubmitted?: boolean;
+  // "Pay by bank with Plaid": the company's own Plaid originator (payments land in its Plaid Ledger, then its bank)
+  plaidOriginatorId?: string | null;
+  plaidOriginatorStatus?: string | null; // "approved" once Plaid's business check passed
 };
 
 export type Member = { userId: string; email: string | null; role: Role };

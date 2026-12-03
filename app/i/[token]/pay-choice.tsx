@@ -7,16 +7,19 @@ import { Button, Field, Input, Notice } from "@/components/ui";
 import { addDays, formatDate, todayISO } from "@/lib/dates";
 import { payInvoiceOnline } from "./pay-actions";
 import { planPayment } from "./plan-actions";
+import { PlaidPayButton } from "./plaid-pay-button";
 
 /** On the client's invoice page: pay online now, or say they'll pay through their own AP system (and when). */
 export function PayChoice({
   token,
   canPayOnline,
+  plaid,
   dueDate,
   planned,
 }: {
   token: string;
   canPayOnline: boolean;
+  plaid?: { companyName: string; amountLabel: string; testMode: boolean } | null;
   dueDate: string | null;
   planned: { date: string; reference: string | null } | null;
 }) {
@@ -71,7 +74,8 @@ export function PayChoice({
         </Notice>
       )}
       <p className="font-semibold">How would you like to pay?</p>
-      <div className={`grid gap-3 ${canPayOnline ? "sm:grid-cols-2" : ""}`}>
+      <div className={`grid gap-3 ${canPayOnline || plaid ? "sm:grid-cols-2" : ""}`}>
+        {plaid && <PlaidPayButton token={token} {...plaid} />}
         {canPayOnline && (
           <form action={payInvoiceOnline.bind(null, token)}>
             <button className="flex w-full items-start gap-3 rounded-xl border-2 border-success/50 bg-success/5 p-4 text-left hover:bg-success/10">

@@ -12,6 +12,9 @@ import { qboImportVendors, qboPushBills, saveAccountMapping } from "./actions";
 import { ActionButton, DisconnectButton, IncludeToggle, PlaidConnectButton, SyncBankButton } from "./connect-buttons";
 import { MappingForm } from "./mapping-form";
 import { openStripeDashboard, startStripeSetup } from "./payments-actions";
+import { enableSandboxPlaidPayouts } from "./plaid-payouts-actions";
+import { plaidIsSandbox } from "@/lib/integrations/plaid";
+import { plaidPayoutReady } from "@/lib/payments/online";
 import { accountStatus, stripeConfigured } from "@/lib/payments/stripe";
 import { paymentsConfig } from "@/config/payments";
 
@@ -50,8 +53,8 @@ function Env({ children }: { children: React.ReactNode }) {
   return <code className="rounded bg-surface-2 px-1.5 py-0.5 text-xs">{children}</code>;
 }
 
-export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ qbo?: string; stripe?: string }> }) {
-  const { qbo: qboParam, stripe: stripeParam } = await searchParams;
+export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ qbo?: string; stripe?: string; plaidpay?: string; why?: string }> }) {
+  const { qbo: qboParam, stripe: stripeParam, plaidpay: plaidPayParam, why: plaidPayWhy } = await searchParams;
   const { repo, user } = await requireContext();
   const setup = setupStatus();
   const canManage = ["owner", "office_manager"].includes(user.role);
@@ -209,6 +212,53 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             </div>
           </Card>
         )}
+
+        {/* ---------------- Pay by bank with Plaid ---------------- */}
+        <Card id="plaid-pay">
+          <CardHeader
+            title={
+              <span className="flex items-center gap-2">
+                Get paid by bank (Plaid)
+                {setup.plaid && plaidIsSandbox() && <Badge tone="accent">Test mode</Badge>}
+                {plaidPayoutReady(company) && <Badge tone="success">On</Badge>}
+              </span>
+            }
+            description="Your client (GC) opens the invoice link, signs in to their own bank with Plaid and pays by ACH. The money goes into your own Plaid account, then to your bank. It never goes through Payvio."
+          />
+          <div className="space-y-3 p-4 text-sm">
+            {plaidPayParam === "failed" && <Notice tone="danger">Plaid didn&apos;t accept that{plaidPayWhy ? `: ${plaidPayWhy}` : "."}</Notice>}
+            {plaidPayParam === "not-allowed" && <Notice tone="danger">Only the owner or office manager can turn this on, and only in test mode for now.</Notice>}
+            {!setup.plaid ? (
+              <p>Add the Plaid keys first (see Bank accounts above).</p>
+            ) : !plaidIsSandbox() ? (
+              <p>Live bank payments with Plaid are coming soon. Plaid must approve Payvio for Transfer for Platforms first.</p>
+            ) : plaidPayoutReady(company) ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-success" /> Test mode: clients see &quot;Pay by bank with Plaid&quot; on your invoice links (Plaid&apos;s test business, fake money).
+                </p>
+                {canManage && (
+                  <a href="/settings/connections/plaid-test" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                    Run a test payment
+                  </a>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p>
+                  {company.plaidOriginatorId
+                    ? `Plaid's business check status: ${company.plaidOriginatorStatus ?? "unknown"}.`
+                    : "Test mode uses Plaid's ready-made test business, so you can try the whole flow with fake banks. No real money moves."}
+                </p>
+                {canManage && (
+                  <form action={enableSandboxPlaidPayouts}>
+                    <Button>Turn on (test mode)</Button>
+                  </form>
+                )}
+              </div>
+            )}
+          </div>
+        </Card>
 
         {/* ---------------- Online payments ---------------- */}
         <Card>

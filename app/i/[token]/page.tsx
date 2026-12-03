@@ -11,6 +11,8 @@ import { buttonVariants } from "@/components/ui";
 import { logoUrl } from "@/lib/company-logo";
 import { InvoiceDocument } from "@/components/billing/invoice-document";
 import { confirmInvoiceCheckout, refreshClearingPayments, stripeConfigured } from "@/lib/payments/stripe";
+import { canPayWithPlaid, refreshPlaidPayments } from "@/lib/payments/plaid-pay";
+import { plaidIsSandbox } from "@/lib/integrations/plaid";
 import { PayChoice } from "./pay-choice";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +32,14 @@ export default async function ClientInvoicePage({ params, searchParams }: { para
       found = (await invoiceByToken(token)) ?? found;
     } catch (e) {
       console.error("Payment check failed", e instanceof Error ? e.message : e);
+    }
+  }
+  // A "Pay by bank with Plaid" payment still clearing: check with Plaid, then show the latest
+  if (found.invoice.onlinePaymentStatus === "processing" || found.invoice.onlinePaymentStatus === "succeeded") {
+    try {
+      if (await refreshPlaidPayments({ invoiceId: found.invoice.id })) found = (await invoiceByToken(token)) ?? found;
+    } catch (e) {
+      console.error("Plaid payment check failed", e instanceof Error ? e.message : e);
     }
   }
   const { invoice: inv, company, job, previous } = found;
@@ -68,6 +78,9 @@ export default async function ClientInvoicePage({ params, searchParams }: { para
             <PayChoice
               token={token}
               canPayOnline={canPayOnline}
+              plaid={
+                canPayWithPlaid(inv, company) ? { companyName: company.name, amountLabel: formatMoney(t.amountDueCents), testMode: plaidIsSandbox() } : null
+              }
               dueDate={inv.dueDate}
               planned={inv.clientPayDate ? { date: inv.clientPayDate, reference: inv.clientPayReference ?? null } : null}
             />

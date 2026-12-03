@@ -35,6 +35,7 @@ describe("database column mapping", () => {
       defaultInvoiceMemo: null, defaultPaymentTermsDays: null, defaultRetentionPercent: null,
       paymentPortalUrl: null, paymentPortalLabel: null, paymentInstructions: null,
       stripeAccountId: null, stripeChargesEnabled: false, stripeDetailsSubmitted: false,
+      plaidOriginatorId: null, plaidOriginatorStatus: null,
     };
     expect(() => toColumns(company)).not.toThrow();
   });

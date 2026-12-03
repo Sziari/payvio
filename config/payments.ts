@@ -1,5 +1,9 @@
 // Online payment settings (Stripe). Change here.
 export const paymentsConfig = {
+  /** On the client's invoice link: "Pay by bank with Plaid" (the GC signs in to their own bank on Plaid's screen). */
+  payByBankWithPlaid: true,
+  /** How Payvio sends the money from the company's Plaid Ledger to its bank: "same-day-ach" or "ach". */
+  plaidPayoutNetwork: "same-day-ach" as "same-day-ach" | "ach",
   /** Bank transfer (ACH) is always offered: low fee, capped, best for big invoices. */
   acceptCards: true,
   /** Cards cost ~3%, so only offer them up to this amount (in cents). $10,000 here. */

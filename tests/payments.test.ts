@@ -60,3 +60,33 @@ describe("subscription status", async () => {
     expect(subscriptionSummary(s("canceled")).active).toBe(false);
   });
 });
+
+describe("Pay by bank with Plaid", () => {
+  it("counts the invoice paid only when the money is available in the company's Plaid Ledger", async () => {
+    const { plaidTransferOutcome } = await import("@/lib/payments/online");
+    expect(plaidTransferOutcome("pending")).toBe("processing");
+    expect(plaidTransferOutcome("posted")).toBe("processing");
+    expect(plaidTransferOutcome("settled")).toBe("processing");
+    expect(plaidTransferOutcome("funds_available")).toBe("succeeded");
+    expect(plaidTransferOutcome("failed")).toBe("failed");
+    expect(plaidTransferOutcome("cancelled")).toBe("failed");
+    expect(plaidTransferOutcome("returned")).toBe("failed");
+    expect(plaidTransferOutcome("something_new")).toBeNull();
+  });
+
+  it("tracks the payout to the company's bank", async () => {
+    const { plaidPayoutOutcome } = await import("@/lib/payments/online");
+    expect(plaidPayoutOutcome("pending")).toBe("moving");
+    expect(plaidPayoutOutcome("posted")).toBe("moving");
+    expect(plaidPayoutOutcome("settled")).toBe("sent");
+    expect(plaidPayoutOutcome("failed")).toBe("failed");
+    expect(plaidPayoutOutcome("returned")).toBe("failed");
+  });
+
+  it("only collects for a company whose own Plaid business check is approved", async () => {
+    const { plaidPayoutReady } = await import("@/lib/payments/online");
+    expect(plaidPayoutReady({ plaidOriginatorId: null, plaidOriginatorStatus: "approved" })).toBe(false);
+    expect(plaidPayoutReady({ plaidOriginatorId: "x", plaidOriginatorStatus: "under_review" })).toBe(false);
+    expect(plaidPayoutReady({ plaidOriginatorId: "x", plaidOriginatorStatus: "approved" })).toBe(true);
+  });
+});

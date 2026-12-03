@@ -29,3 +29,26 @@ export function paymentUpdateFromEvent(e: CheckoutEvent): PaymentUpdate | null {
   if (e.type === "checkout.session.async_payment_failed") return { ...base, outcome: "failed" };
   return null;
 }
+
+/**
+ * What a Plaid Transfer status means for the GC's payment. The invoice counts as paid only once the money
+ * is available in the company's Plaid Ledger (funds_available); before that it's still clearing.
+ */
+export function plaidTransferOutcome(status: string): "processing" | "succeeded" | "failed" | null {
+  if (status === "funds_available") return "succeeded";
+  if (status === "pending" || status === "posted" || status === "settled") return "processing";
+  if (status === "failed" || status === "cancelled" || status === "returned") return "failed";
+  return null;
+}
+
+/** Withdrawal from the company's Plaid Ledger to its bank: done, still moving, or needs attention. */
+export function plaidPayoutOutcome(status: string): "sent" | "moving" | "failed" {
+  if (status === "settled" || status === "funds_available") return "sent";
+  if (status === "failed" || status === "returned") return "failed";
+  return "moving";
+}
+
+/** Plaid can collect for a company once Plaid's business check for it is approved. */
+export function plaidPayoutReady(c: { plaidOriginatorId?: string | null; plaidOriginatorStatus?: string | null }): boolean {
+  return !!c.plaidOriginatorId && c.plaidOriginatorStatus === "approved";
+}

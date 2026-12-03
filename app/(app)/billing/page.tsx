@@ -5,6 +5,7 @@ import { addDays, formatDate, todayISO } from "@/lib/dates";
 import { invoiceLabel, invoiceTotals } from "@/lib/customer-invoices";
 import { paymentMethodLabel } from "@/config/payments";
 import { refreshClearingPayments, stripeConfigured } from "@/lib/payments/stripe";
+import { refreshPlaidPayments } from "@/lib/payments/plaid-pay";
 import { matchDeposits } from "@/lib/payment-match";
 import { PaymentFound } from "@/components/billing/payment-found";
 import { formatMoney } from "@/lib/money";
@@ -32,6 +33,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       // Show what we know
     }
   }
+  if (repo.mode !== "demo") await refreshPlaidPayments({ companyId: repo.companyId }).catch(() => 0);
   const [invoices, jobs, txns] = await Promise.all([repo.listCustomerInvoices(), repo.listJobs(), repo.listBankTransactions(300)]);
   const jobNames = new Map(jobs.map((j) => [j.id, j.name]));
   const today = todayISO();

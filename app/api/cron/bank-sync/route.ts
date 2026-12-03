@@ -3,6 +3,7 @@ import { isDemo } from "@/lib/env";
 import { plaidConfigured, syncPlaidConnection } from "@/lib/integrations/plaid";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import { refreshClearingPayments, stripeConfigured } from "@/lib/payments/stripe";
+import { refreshPlaidPayments } from "@/lib/payments/plaid-pay";
 
 export const maxDuration = 300;
 
@@ -14,7 +15,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   // Online bank-transfer payments still clearing (no webhook needed)
-  const paymentsUpdated = !isDemo && stripeConfigured() ? await refreshClearingPayments().catch(() => 0) : 0;
+  const stripeUpdated = !isDemo && stripeConfigured() ? await refreshClearingPayments().catch(() => 0) : 0;
+  // "Pay by bank with Plaid": clearing GC payments, and payouts to each company's bank
+  const plaidUpdated = await refreshPlaidPayments().catch(() => 0);
+  const paymentsUpdated = stripeUpdated + plaidUpdated;
   if (isDemo || !plaidConfigured()) return NextResponse.json({ ok: true, skipped: true, paymentsUpdated });
 
   const db = createSupabaseAdmin();

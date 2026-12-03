@@ -51,6 +51,7 @@ export const map = {
     defaultRetentionPercent: r.default_retention_percent === null || r.default_retention_percent === undefined ? null : Number(r.default_retention_percent),
     paymentPortalUrl: r.payment_portal_url ?? null, paymentPortalLabel: r.payment_portal_label ?? null, paymentInstructions: r.payment_instructions ?? null,
     stripeAccountId: r.stripe_account_id ?? null, stripeChargesEnabled: !!r.stripe_charges_enabled, stripeDetailsSubmitted: !!r.stripe_details_submitted,
+    plaidOriginatorId: r.plaid_originator_id ?? null, plaidOriginatorStatus: r.plaid_originator_status ?? null,
   }),
   client: (r: Row): Client => ({
     id: r.id, name: r.name, email: r.email, clientType: r.client_type, additionalEmails: r.additional_emails ?? [],
@@ -130,6 +131,7 @@ const COLUMN: Record<string, string> = {
   email: "email", showEmailOnDocuments: "show_email_on_documents", address2: "address2", zip: "zip",
   licenseNumber: "license_number", defaultInvoiceMemo: "default_invoice_memo",
   defaultPaymentTermsDays: "default_payment_terms_days", defaultRetentionPercent: "default_retention_percent", paymentPortalUrl: "payment_portal_url", paymentPortalLabel: "payment_portal_label", paymentInstructions: "payment_instructions", stripeAccountId: "stripe_account_id", stripeChargesEnabled: "stripe_charges_enabled", stripeDetailsSubmitted: "stripe_details_submitted",
+  plaidOriginatorId: "plaid_originator_id", plaidOriginatorStatus: "plaid_originator_status",
   clientType: "client_type", paymentPortalName: "payment_portal_name", billingNotes: "billing_notes", additionalEmails: "additional_emails", clientId: "client_id", scheduleOfValues: "schedule_of_values",
   jobNumber: "job_number", customer: "customer", contractCents: "contract_cents", budgets: "budgets", archived: "archived",
   qboVendorId: "qbo_vendor_id",

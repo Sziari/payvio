@@ -286,7 +286,14 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               description="Send confirmed invoices to QuickBooks as bills, and bring your supplier list over."
             />
             <div className="p-4">
-              {!setup.quickbooks ? (
+              {features.quickbooksComingSoon ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Badge tone="accent">Coming soon</Badge>
+                  <p className="text-sm text-muted">
+                    We&apos;re finishing the QuickBooks Online connection. Until then, approved invoices stay in Payvio.
+                  </p>
+                </div>
+              ) : !setup.quickbooks ? (
                 <Notice title="One-time setup needed (about 20 minutes)">
                   <ol className="list-decimal space-y-1 pl-5">
                     <li>
@@ -395,7 +402,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               Token encryption: <Env>TOKEN_ENCRYPTION_KEY</Env> (any long random text)
             </Step>
             <Step done={setup.plaid}>Bank connections: Plaid keys (above)</Step>
-            <Step done={setup.quickbooks}>QuickBooks: Intuit keys (above)</Step>
+            {!features.quickbooksComingSoon && <Step done={setup.quickbooks}>QuickBooks: Intuit keys (above)</Step>}
             <Step done={setup.stripe}>Online payments and subscriptions: Stripe key (above)</Step>
             <Step done={setup.inboundEmail}>
               Email-in invoices: <Env>INBOUND_EMAIL_ADDRESS</Env> (Postmark inbound address) or <Env>INBOUND_EMAIL_DOMAIN</Env>, plus{" "}

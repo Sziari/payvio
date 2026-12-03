@@ -61,7 +61,6 @@ export async function onboardingLink(company: Company, email: string | null): Pr
     use_case: {
       type: "account_onboarding",
       account_onboarding: {
-        configurations: ["merchant", "recipient"],
         refresh_url: `${appUrl()}/settings/connections?stripe=refresh`,
         return_url: `${appUrl()}/settings/connections?stripe=return`,
       },

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { brand } from "@/config/brand";
+import { features } from "@/config/features";
 import { Button, Field, Input, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { signIn, signUp } from "./actions";
@@ -43,7 +44,7 @@ export function AuthTabs({ initial, notice }: { initial: Tab; notice?: string | 
               "Supplier invoices read and tagged to the right job",
               "Job cost against budget, as it happens",
               "Cash forecast 13 weeks ahead",
-              "Connects to your bank and QuickBooks",
+              features.quickbooksComingSoon ? "Connects to your bank (QuickBooks coming soon)" : "Connects to your bank and QuickBooks",
             ].map((t) => (
               <li key={t} className="flex items-center gap-3">
                 <CheckCircle2 className="size-5 text-accent" /> {t}

@@ -21,6 +21,7 @@ import { loadContext } from "@/lib/data/context";
 import { buttonVariants } from "@/components/ui";
 import { HeroVisual } from "@/components/marketing/hero-visual";
 import { cn } from "@/lib/utils";
+import { features as featureFlags } from "@/config/features";
 
 export const metadata: Metadata = {
   title: `${brand.name}: cash flow and job cost for subcontractors`,
@@ -58,8 +59,10 @@ const features = [
   },
   {
     icon: Building2,
-    title: "Works with QuickBooks",
-    body: "Keep your accounting where it is. Approved invoices go to QuickBooks Online as bills, already coded to the right expense account.",
+    title: featureFlags.quickbooksComingSoon ? "QuickBooks sync (coming soon)" : "Works with QuickBooks",
+    body: featureFlags.quickbooksComingSoon
+      ? "Keep your accounting where it is. Soon, approved invoices will go to QuickBooks Online as bills, already coded to the right expense account."
+      : "Keep your accounting where it is. Approved invoices go to QuickBooks Online as bills, already coded to the right expense account.",
   },
 ];
 
@@ -72,7 +75,9 @@ const steps = [
 const faqs = [
   {
     q: "Do I have to change my accounting system?",
-    a: "No. Payvio sits in front of QuickBooks Online: it handles invoice intake, job costing and cash planning, then sends approved bills to QuickBooks.",
+    a: featureFlags.quickbooksComingSoon
+      ? "No. Payvio sits in front of your accounting: it handles invoice intake, job costing and cash planning. A QuickBooks Online connection that sends approved bills over is coming soon."
+      : "No. Payvio sits in front of QuickBooks Online: it handles invoice intake, job costing and cash planning, then sends approved bills to QuickBooks.",
   },
   {
     q: "How accurate is the AI?",
@@ -156,7 +161,7 @@ export default async function HomePage() {
               </a>
             </div>
             <ul className="mt-8 grid gap-2 text-sm text-muted sm:grid-cols-2">
-              {["No credit card for the pilot", "Works with QuickBooks Online", "Set up in an afternoon", "Your data stays yours"].map((t) => (
+              {["No credit card for the pilot", featureFlags.quickbooksComingSoon ? "QuickBooks sync coming soon" : "Works with QuickBooks Online", "Set up in an afternoon", "Your data stays yours"].map((t) => (
                 <li key={t} className="flex items-center gap-2">
                   <CheckCircle2 className="size-4 text-success" /> {t}
                 </li>

@@ -9,7 +9,7 @@ const ITEMS = [
   { href: "/settings/business", label: "Business" },
   { href: "/settings/clients", label: "Clients" },
   { href: "/settings/team", label: "Your team" },
-  { href: "/settings/connections", label: "Bank & QuickBooks" },
+  { href: "/settings/connections", label: "Connections" },
   { href: "/settings/email", label: "Invoice email" },
   { href: "/settings/approvals", label: "Approval rules" },
   { href: "/settings/subscriptions", label: "Subscriptions" },

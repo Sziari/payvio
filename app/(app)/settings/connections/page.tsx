@@ -283,10 +283,21 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
           <Card>
             <CardHeader
               title="QuickBooks Online"
-              description="Send confirmed invoices to QuickBooks as bills, and bring your supplier list over."
+              description={features.quickbooksComingSoon ? "Coming soon: send confirmed invoices to QuickBooks as bills." : "Send confirmed invoices to QuickBooks as bills, and bring your supplier list over."}
             />
             <div className="p-4">
-              {!setup.quickbooks ? (
+              {features.quickbooksComingSoon ? (
+                <div className="space-y-2 text-sm">
+                  <p>
+                    <Badge tone="accent">Coming soon</Badge>
+                  </p>
+                  <p className="text-muted">
+                    We&apos;re finishing the QuickBooks Online connection. Once it&apos;s ready you&apos;ll connect with one button here,
+                    and confirmed invoices will go to QuickBooks as bills, already coded to the right account.
+                  </p>
+                  <p className="text-muted">Until then, everything else in Payvio works as normal.</p>
+                </div>
+              ) : !setup.quickbooks ? (
                 <Notice title="One-time setup needed (about 20 minutes)">
                   <ol className="list-decimal space-y-1 pl-5">
                     <li>

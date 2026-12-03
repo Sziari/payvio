@@ -3,6 +3,8 @@
 // so Stripe gets a new price; existing subscribers keep their old price until they switch.
 // Optional: point a plan at a price you made in Stripe with its env variable (e.g. STRIPE_PRICE_STARTER=price_123).
 // PRICES BELOW ARE PLACEHOLDERS: set your real prices before going live.
+import { features } from "./features";
+
 export const plans = [
   {
     key: "starter",
@@ -22,7 +24,7 @@ export const plans = [
     amountCents: 29_900, // $299 / month (placeholder)
     interval: "month",
     lookupKey: "payvio_pro_monthly_v1",
-    features: ["Everything in Starter", "Bank feed and QuickBooks sync", "Online payments from clients", "Executive dashboard", "Unlimited users"],
+    features: ["Everything in Starter", features.quickbooksComingSoon ? "Bank feed (QuickBooks sync coming soon)" : "Bank feed and QuickBooks sync", "Online payments from clients", "Executive dashboard", "Unlimited users"],
   },
 ] as const;
 

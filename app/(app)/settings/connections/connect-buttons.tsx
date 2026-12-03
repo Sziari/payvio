@@ -15,6 +15,30 @@ export function ResultNotice({ result }: { result: Result | null }) {
   );
 }
 
+/** Remembered while the person signs in on their bank's own site, so the return page can finish the connection. */
+export const PLAID_PENDING_KEY = "payvio.plaidLink";
+export type PlaidPending = { token: string; reconnectId?: string };
+
+function rememberPending(p: PlaidPending | null) {
+  try {
+    if (p) sessionStorage.setItem(PLAID_PENDING_KEY, JSON.stringify(p));
+    else sessionStorage.removeItem(PLAID_PENDING_KEY);
+  } catch {
+    // Storage blocked: banks that don't leave the page still work.
+  }
+}
+
+/** Saves the bank once Plaid is done (new connection) or refreshes it (reconnect). */
+export async function finishPlaid(
+  publicToken: string | null,
+  institutionName: string | null,
+  reconnectId?: string,
+): Promise<Result> {
+  if (!publicToken && !reconnectId) return { ok: false, error: "The bank didn't finish connecting. Try again." };
+  // In reconnect mode the token is already valid; just refresh.
+  return reconnectId ? syncBank() : finishPlaidLink(publicToken!, institutionName);
+}
+
 /** Opens Plaid Link: the person picks their bank and signs in on Plaid's screen (we never see the password). */
 export function PlaidConnectButton({ reconnectId, label }: { reconnectId?: string; label?: string }) {
   const [token, setToken] = useState<string | null>(null);
@@ -24,21 +48,22 @@ export function PlaidConnectButton({ reconnectId, label }: { reconnectId?: strin
   const onSuccess = useCallback(
     (publicToken: string | null, metadata: { institution?: { name?: string } | null }) => {
       start(async () => {
-        if (!publicToken && !reconnectId) {
-          setResult({ ok: false, error: "The bank didn't finish connecting. Try again." });
-          setToken(null);
-          return;
-        }
-        // In reconnect mode the token is already valid; just refresh.
-        const r = reconnectId ? await syncBank() : await finishPlaidLink(publicToken!, metadata.institution?.name ?? null);
-        setResult(r);
+        rememberPending(null);
+        setResult(await finishPlaid(publicToken, metadata.institution?.name ?? null, reconnectId));
         setToken(null);
       });
     },
     [reconnectId],
   );
 
-  const { open, ready } = usePlaidLink({ token, onSuccess, onExit: () => setToken(null) });
+  const { open, ready } = usePlaidLink({
+    token,
+    onSuccess,
+    onExit: () => {
+      rememberPending(null);
+      setToken(null);
+    },
+  });
 
   useEffect(() => {
     if (token && ready) open();
@@ -54,7 +79,10 @@ export function PlaidConnectButton({ reconnectId, label }: { reconnectId?: strin
           start(async () => {
             setResult(null);
             const r = await getPlaidLinkToken(reconnectId);
-            if (r.ok && r.linkToken) setToken(r.linkToken);
+            if (r.ok && r.linkToken) {
+              rememberPending({ token: r.linkToken, reconnectId });
+              setToken(r.linkToken);
+            }
             else setResult(r);
           })
         }

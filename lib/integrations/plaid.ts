@@ -42,12 +42,25 @@ export function plaidError(err: unknown): string {
   return data?.display_message || data?.error_message || (err instanceof Error ? err.message : "Plaid request failed");
 }
 
+/**
+ * Where big banks (Chase, Wells Fargo, Bank of America...) send the person back after they sign in on the bank's own site.
+ * Must be https and listed in the Plaid Dashboard under "Allowed redirect URIs".
+ * Only used when PLAID_REDIRECT_URI is set (e.g. https://paypayvio.com/settings/connections/plaid-oauth), because
+ * Plaid rejects the request if the address isn't on that list. Not used for local http testing.
+ */
+export function plaidRedirectUri(): string | undefined {
+  const uri = process.env.PLAID_REDIRECT_URI?.trim() ?? "";
+  return uri.startsWith("https://") ? uri : undefined;
+}
+
 export async function createLinkToken(userId: string, accessTokenForUpdate?: string) {
+  const redirectUri = plaidRedirectUri();
   const res = await client().linkTokenCreate({
     user: { client_user_id: userId },
     client_name: brand.name,
     language: "en",
     country_codes: [CountryCode.Us],
+    ...(redirectUri ? { redirect_uri: redirectUri } : {}),
     ...(accessTokenForUpdate
       ? { access_token: accessTokenForUpdate } // "update mode" to fix a broken login
       : { products: [Products.Transactions], transactions: { days_requested: 90 } }),

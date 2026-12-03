@@ -138,7 +138,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ...(features.bankFeed
       ? [{ key: "bank", title: "Connect your bank", detail: "Cash on hand updates by itself.", href: "/settings/connections", done: connections.some((c) => c.provider === "plaid") }]
       : []),
-    ...(features.quickbooksSync
+    ...(features.quickbooksSync && !features.quickbooksComingSoon
       ? [{ key: "qbo", title: "Connect QuickBooks", detail: "Send approved bills over without retyping.", href: "/settings/connections", done: connections.some((c) => c.provider === "quickbooks") }]
       : []),
   ];

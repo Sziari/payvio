@@ -25,7 +25,7 @@ export default async function ClientInvoicePage({ params, searchParams }: { para
   // Back from Stripe, or a bank transfer still clearing: check with Stripe, then show the latest
   if (stripeConfigured() && (session_id || found.invoice.onlinePaymentStatus === "processing")) {
     try {
-      if (session_id) await confirmInvoiceCheckout(session_id, found.invoice.id);
+      if (session_id) await confirmInvoiceCheckout(session_id, found.invoice.id, found.company.stripeAccountId ?? null);
       else await refreshClearingPayments({ invoiceId: found.invoice.id });
       found = (await invoiceByToken(token)) ?? found;
     } catch (e) {

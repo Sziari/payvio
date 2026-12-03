@@ -8,7 +8,8 @@ import { allowedMethods, platformFeeCents, paymentUpdateFromEvent, type PaymentU
 import type { Company, Job } from "@/lib/types";
 
 // Stripe Connect: Payvio is the platform; each company has its own Stripe (Express) account and bank.
-// Money from a client goes to that company's account and on to its bank. Payvio never holds it.
+// Payments are direct charges on the company's own account, so the client's money goes straight to that
+// company and on to its bank. Payvio never holds it. Stripe manages risk and covers losses (Managed Risk).
 
 let client: Stripe | null = null;
 export function stripeConfigured(): boolean {
@@ -40,13 +41,13 @@ export async function onboardingLink(company: Company, email: string | null): Pr
   let accountId = company.stripeAccountId ?? null;
   if (!accountId) {
     // Accounts v2: one account that can take payments from clients (merchant) and be paid out (recipient).
-    // Express dashboard, Payvio collects any fees and covers losses (same as a v1 Express account).
+    // Express dashboard. Stripe manages risk, covers losses and charges its fees to the company (Managed Risk).
     const account = await stripeV2<{ id: string }>("/v2/core/accounts", {
       display_name: company.name,
       ...(company.email ?? email ? { contact_email: company.email ?? email } : {}),
       identity: { country: "US" },
       dashboard: "express",
-      defaults: { responsibilities: { fees_collector: "application", losses_collector: "application" } },
+      defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } },
       configuration: {
         merchant: { capabilities: { ach_debit_payments: { requested: true }, card_payments: { requested: true } } },
         recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
@@ -88,6 +89,7 @@ export async function checkoutForInvoice(inv: CustomerInvoice, company: Company,
   const fee = platformFeeCents(amount);
   const label = `Invoice ${invoiceLabel(inv.number)} from ${company.name}`;
   const metadata = { invoice_id: inv.id, company_id: companyId };
+  // Direct charge: the Checkout session lives on the company's own Stripe account.
   const session = await stripe().checkout.sessions.create({
     mode: "payment",
     payment_method_types: methods,
@@ -100,8 +102,6 @@ export async function checkoutForInvoice(inv: CustomerInvoice, company: Company,
     ],
     ...(inv.billToEmail ? { customer_email: inv.billToEmail } : {}),
     payment_intent_data: {
-      on_behalf_of: company.stripeAccountId,
-      transfer_data: { destination: company.stripeAccountId },
       ...(fee > 0 ? { application_fee_amount: fee } : {}),
       description: label,
       metadata,
@@ -109,7 +109,7 @@ export async function checkoutForInvoice(inv: CustomerInvoice, company: Company,
     metadata,
     success_url: `${appUrl()}/i/${inv.publicToken}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${appUrl()}/i/${inv.publicToken}`,
-  });
+  }, { stripeAccount: company.stripeAccountId });
   if (!session.url) throw new Error("Stripe didn't return a payment page.");
   return session.url;
 }
@@ -179,7 +179,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<string> {
   const piId = typeof s.payment_intent === "string" ? s.payment_intent : (s.payment_intent?.id ?? null);
   if (piId) {
     try {
-      const pi = await stripe().paymentIntents.retrieve(piId, { expand: ["payment_method"] });
+      const pi = await stripe().paymentIntents.retrieve(piId, { expand: ["payment_method"] }, event.account ? { stripeAccount: event.account } : undefined);
       method = typeof pi.payment_method === "object" && pi.payment_method ? pi.payment_method.type : null;
     } catch {
       // Not important enough to fail the webhook
@@ -190,9 +190,9 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<string> {
 }
 
 /** The client is back from Stripe's payment page: confirm with Stripe directly (no webhook needed). */
-export async function confirmInvoiceCheckout(sessionId: string, invoiceId: string): Promise<void> {
+export async function confirmInvoiceCheckout(sessionId: string, invoiceId: string, stripeAccountId: string | null): Promise<void> {
   if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return;
-  const s = await stripe().checkout.sessions.retrieve(sessionId, { expand: ["payment_intent.payment_method"] });
+  const s = await retrieveOnAccount(stripeAccountId, (opts) => stripe().checkout.sessions.retrieve(sessionId, { expand: ["payment_intent.payment_method"] }, opts));
   if (s.metadata?.invoice_id !== invoiceId || s.status !== "complete") return;
   const update = paymentUpdateFromEvent({
     type: "checkout.session.completed",
@@ -215,7 +215,7 @@ export async function refreshClearingPayments(filter: { companyId?: string; invo
   const db = createSupabaseAdmin();
   let q = db
     .from("customer_invoices")
-    .select("id, company_id, stripe_payment_intent_id, online_payment_method")
+    .select("id, company_id, stripe_payment_intent_id, online_payment_method, companies(stripe_account_id)")
     .eq("online_payment_status", "processing")
     .not("stripe_payment_intent_id", "is", null)
     .limit(100);
@@ -225,7 +225,8 @@ export async function refreshClearingPayments(filter: { companyId?: string; invo
   let changed = 0;
   for (const row of data ?? []) {
     try {
-      const pi = await stripe().paymentIntents.retrieve(row.stripe_payment_intent_id);
+      const co = (Array.isArray(row.companies) ? row.companies[0] : row.companies) as { stripe_account_id: string | null } | null;
+      const pi = await retrieveOnAccount(co?.stripe_account_id ?? null, (opts) => stripe().paymentIntents.retrieve(row.stripe_payment_intent_id, undefined, opts));
       const base = { invoiceId: row.id, companyId: row.company_id, amountCents: pi.amount_received || pi.amount };
       if (pi.status === "succeeded") await applyPaymentUpdate({ ...base, outcome: "succeeded" }, row.online_payment_method, pi.id);
       else if (pi.status === "requires_payment_method" || pi.status === "canceled") await applyPaymentUpdate({ ...base, outcome: "failed" }, row.online_payment_method, pi.id);
@@ -236,4 +237,18 @@ export async function refreshClearingPayments(filter: { companyId?: string; invo
     }
   }
   return changed;
+}
+
+/**
+ * Look something up on the company's own Stripe account (direct charges). Payments made before the switch
+ * were platform charges, so if it isn't found there, look on Payvio's account.
+ */
+async function retrieveOnAccount<T>(stripeAccountId: string | null, get: (opts?: Stripe.RequestOptions) => Promise<T>): Promise<T> {
+  if (!stripeAccountId) return get();
+  try {
+    return await get({ stripeAccount: stripeAccountId });
+  } catch (e) {
+    if (e instanceof Stripe.errors.StripeInvalidRequestError && e.code === "resource_missing") return get();
+    throw e;
+  }
 }

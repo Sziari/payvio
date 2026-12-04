@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 import type { Invoice } from "@/lib/types";
 import { Uploader } from "./uploader";
 import { EmailInCard } from "./email-in-card";
-import { inboundAddress } from "@/lib/inbound";
+import { emailInHealth, inboundAddress } from "@/lib/inbound";
+import { EmailInAlert } from "./email-in-alert";
 
 const TABS = [
   { key: "review", label: "To review", match: (i: Invoice) => INBOX_STATUSES.includes(i.status) },
@@ -38,6 +39,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const jobName = new Map(jobs.map((j) => [j.id, j.name]));
   const rows = invoices.filter(tab.match);
   const setup = setupStatus();
+  const emailHealth = emailInHealth(messages, inboundAddress(company.inboundSlug), new Date(), invoiceWorkflow.emailInQuietDays);
   const discounts = expiringDiscounts(invoices, invoiceWorkflow.earlyPayDiscountAlertDays);
   const today = todayISO();
   // Possible duplicates still open (not paid, not disputed): the newer copy of each pair
@@ -50,6 +52,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="AP Inbox" description="Upload supplier invoices. The AI fills in the details; you check and confirm." />
+
+      {features.emailInbox && <EmailInAlert health={emailHealth} />}
 
       {!setup.anthropic && (
         <Notice className="mb-4" title="AI reading is not turned on yet">

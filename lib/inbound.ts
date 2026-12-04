@@ -89,3 +89,52 @@ export function gmailForwardingConfirmation(m: { subject: string | null; snippet
   const link = /(https:\/\/(?:mail-settings|mail)\.google\.com\/[^\s"<>]+)/.exec(text)?.[1] ?? null;
   return code || link ? { code, link } : null;
 }
+
+/** The forwarding address a Gmail confirmation email was sent for, if it says. */
+export function confirmationTargetAddress(snippet: string | null): string | null {
+  const m = /forward mail to your email address\s+([^\s]+@[^\s]+?)\.?\s/i.exec(snippet ?? "");
+  return m ? m[1].toLowerCase() : null;
+}
+
+export type EmailInHealth =
+  | { kind: "ok" }
+  | { kind: "nothing-yet" } // no email has ever arrived
+  | { kind: "confirm"; code: string | null; link: string | null } // Gmail is waiting for someone to confirm forwarding
+  | { kind: "quiet"; days: number; lastAt: string }; // emails used to arrive, then stopped
+
+type HealthMessage = { subject: string | null; snippet: string | null; receivedAt: string };
+
+/**
+ * Is email-in actually working? Looks at the most recent emails (newest first).
+ * - A Gmail confirmation for the CURRENT address with no real email after it = forwarding isn't on yet.
+ *   (A confirmation for an older Payvio address is ignored: it can't be confirmed for the new one.)
+ * - No real email for `quietDays` = forwarding may have been turned off or the address changed.
+ */
+export function emailInHealth(
+  messages: HealthMessage[],
+  currentAddress: string | null,
+  now: Date,
+  quietDays: number,
+): EmailInHealth {
+  if (messages.length === 0) return { kind: "nothing-yet" };
+  const current = currentAddress?.toLowerCase() ?? null;
+
+  // Newest confirmation that matches today's address (or doesn't say which address)
+  const pending = messages.findIndex((m) => {
+    if (!gmailForwardingConfirmation(m)) return false;
+    const target = confirmationTargetAddress(m.snippet);
+    return !target || !current || target === current;
+  });
+  const realIndex = messages.findIndex((m) => !gmailForwardingConfirmation(m));
+  // A real email arriving after the confirmation means forwarding works
+  if (pending !== -1 && (realIndex === -1 || realIndex > pending)) {
+    const c = gmailForwardingConfirmation(messages.at(pending)!)!;
+    return { kind: "confirm", code: c.code, link: c.link };
+  }
+
+  const lastReal = realIndex === -1 ? null : messages.at(realIndex)!;
+  if (!lastReal) return { kind: "nothing-yet" };
+  const days = Math.floor((now.getTime() - Date.parse(lastReal.receivedAt)) / 864e5);
+  if (days >= quietDays) return { kind: "quiet", days, lastAt: lastReal.receivedAt };
+  return { kind: "ok" };
+}

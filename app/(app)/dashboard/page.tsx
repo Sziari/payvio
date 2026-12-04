@@ -13,6 +13,8 @@ import { TodaySummary } from "@/components/dashboard/today-summary";
 import { DashboardGrid } from "@/components/widgets/dashboard-grid";
 import { GetStartedChecklist, type ChecklistItem } from "@/components/onboarding/checklist";
 import { features } from "@/config/features";
+import { emailInHealth, inboundAddress } from "@/lib/inbound";
+import { EmailInAlert } from "../inbox/email-in-alert";
 import type { DashboardData } from "@/components/widgets/types";
 
 async function saveLayout(layout: WidgetPlacement[] | null) {
@@ -56,9 +58,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     repo.listBankAccounts(),
     repo.getLayout(),
     repo.listConnections(),
-    repo.listInboundMessages(1),
+    repo.listInboundMessages(10),
   ]);
   const today = todayISO();
+  const emailHealth = emailInHealth(emails, inboundAddress(company.inboundSlug), new Date(), invoiceWorkflow.emailInQuietDays);
   const cash = cashOnHandCents(company, accounts);
   const inbox = invoices.filter((i) => INBOX_STATUSES.includes(i.status));
 
@@ -117,7 +120,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             title: "Set up invoice email",
             detail: "Forward supplier invoices from your AP mailbox. Takes about 5 minutes.",
             href: "/settings/email",
-            done: emails.length > 0,
+            done: emailHealth.kind === "ok" || emailHealth.kind === "quiet", // a real email arrived, not just a confirmation
           },
         ]
       : []),
@@ -154,6 +157,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         overBudgetJobs={data.jobCosts.filter((j) => j.budgetCents > 0 && j.totalCents > j.budgetCents)}
         arOverdueCents={data.kpis.arOverdue}
       />
+      {features.emailInbox && <EmailInAlert health={emailHealth} />}
       {welcome && (
         <Notice tone="success" className="mb-4" title={`Welcome to ${brand.name}!`}>
           Follow the steps below to get set up. Most companies finish in under an hour.

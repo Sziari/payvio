@@ -9,6 +9,7 @@ export const invoiceWorkflow = {
   requireJobBeforeApproval: true,
   flagFinanceCharges: true, // highlight late fees from suppliers
   earlyPayDiscountAlertDays: 3, // warn before a 1-2% discount expires
+  emailInQuietDays: 7, // warn if no email has reached the AP Inbox address for this many days
 };
 
 export type InvoiceStatus = (typeof invoiceWorkflow.statuses)[number];
